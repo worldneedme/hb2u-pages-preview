@@ -45,7 +45,8 @@ jobs:
           great-vibes.woff2 playfair.woff2 domino-fonts-OFL.txt
           carousel-vinish.js carousel-musicbox.glb carousel-cutout.webp carousel-model-ATTRIBUTION.txt carousel-three-LICENSE.txt
           review-three/three.core.min.js review-three/three.module.min.js
-          zodiac-prints/HB2U-Traditional-Kai.woff zodiac-prints/WenKaiTC-OFL.txt'''.split())
+          zodiac-prints/HB2U-Traditional-Kai.woff zodiac-prints/WenKaiTC-OFL.txt
+          zodiac-prints/HB2U-Traditional-Kai-supplement.woff'''.split())
           approved.update(f'zodiac-prints/{animal}.webp' for animal in
                           'rat ox tiger rabbit dragon snake horse goat monkey rooster dog pig'.split())
           files = set()
