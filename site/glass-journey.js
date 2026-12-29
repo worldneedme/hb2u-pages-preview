@@ -670,6 +670,7 @@ function endPageHold(owner=pageHold){
  // Before the dwell, the original corner drag still owns pointer capture.
  if(owner.corner&&!owner.armed&&drag?.id===owner.id)return;
  if(owner.node.hasPointerCapture(owner.id))owner.node.releasePointerCapture(owner.id);
+ syncYearControlBoundaries();
 }
 function repeatHeldPage(owner,delay){
  if(pageHold!==owner||owner.timer||!canPressPage())return;
@@ -952,6 +953,18 @@ function launchDomino(fromDrag=null){
  postcard.inert=true;turnNav.inert=true;windUI.inert=true;
  room.dataset.dominoActive='';
 }
+function syncYearControlBoundaries(){
+ const projected=(activeTarget??nowYear)+queuedTurns.reduce((n,d)=>n+d,0);
+ const prevOff=!bookMode||projected<=birthYear, nextOff=!bookMode||(projected>=2026&&!(nowYear===2026&&!turning));
+ for(const [el,blocked,dir] of [[yrPrev,prevOff,-1],[corners[0],prevOff,-1],[yrNext,nextOff,1],[corners[1],nextOff,1]]){
+  // Chromium drops capture when the owning native button is disabled,
+  // even while the boundary page is still decoding. Expose it as disabled
+  // to assistive input without aborting the captured turn before it paints.
+  const preserveCapture=blocked&&!isCalendar()&&pageHold?.armed&&pageHold.dir===dir&&pageHold.node===el&&activeTarget===(dir>0?2026:birthYear);
+  if(preserveCapture)el.setAttribute('aria-disabled','true');else el.removeAttribute('aria-disabled');
+  el.disabled=blocked&&!preserveCapture;
+ }
+}
 function updateBook(){
  flushPhoneLayout();
  const available=Number.isInteger(birthYear)&&birthYear>=1901&&birthYear<=2026;
@@ -960,11 +973,10 @@ function updateBook(){
  years.hidden=yearLeft.hidden=bookHinge.hidden=!bookMode;postcard.classList.toggle('reading-years',bookMode);
  yrOpen.hidden=true;
  yrPrev.hidden=yrNext.hidden=!bookMode;
- const projected=(activeTarget??nowYear)+queuedTurns.reduce((n,d)=>n+d,0);
  const last=nowYear===2026&&!turning;
- yrPrev.disabled=!bookMode||projected<=birthYear;yrNext.disabled=!bookMode||(projected>=2026&&!last);
+ syncYearControlBoundaries();
  yrNext.setAttribute('aria-label',last?'翻到多米諾':'下一頁');corners[1].setAttribute('aria-label',last?'翻到多米諾':'翻到下一頁');
- corners.forEach((el,i)=>{el.hidden=!bookMode||viewPending||isCalendar()||narrowBook.matches;el.disabled=i===0?yrPrev.disabled:yrNext.disabled;});renderLayout();syncWind();
+ corners.forEach(el=>{el.hidden=!bookMode||viewPending||isCalendar()||narrowBook.matches;});renderLayout();syncWind();
  if(bookMode){
   warmPrint(nowYear);warmPrint(nowYear+1);warmPrint(nowYear-1);
   // While the calendar is turning, its exposed backing artwork and copy
@@ -1360,7 +1372,7 @@ function finishTurn(target,token){
  if(pageHold?.armed&&withinPageRange(pageHold))repeatHeldPage(pageHold,pageSettleGap);
 }
 function turnYear(delta,finalClick=false){
- if(!bookMode||viewPending||dominoShown||drag?.paint)return;
+ if(!bookMode||viewPending||dominoShown||drag?.paint||pageHold?.node.getAttribute('aria-disabled')==='true')return;
  endPageHold();
  if(delta>0&&nowYear===2026&&!turning){if(finalClick)void launchDomino();return;}
  manualWindPause();
@@ -2126,9 +2138,9 @@ const canvas=layer.querySelector('canvas'), g=canvas.getContext('2d'), hint=laye
  mosaicFontCSS.textContent='@font-face{font-family:"Playfair Display";font-weight:500;src:url(./playfair.woff2) format("woff2")}@font-face{font-family:"Great Vibes";font-weight:400;src:url(./great-vibes.woff2) format("woff2")}';
  document.head.append(mosaicFontCSS);
  const safeProbe=document.createElement('span');safeProbe.setAttribute('aria-hidden','true');
- safeProbe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);';
+ safeProbe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);padding-bottom:env(safe-area-inset-bottom,0px);';
  layer.append(safeProbe);
- let browserInset=48;
+ let browserInset=48, desktopBackBottom=20;
  const mosaic=createBirthdayMosaic(g,()=>greetingName,()=>{if(!layer.hidden)request()},()=>view==='mobile'?browserInset:null);
  const impactClock=makeDominoContactClock(mosaic.contacts,mosaic.end,id=>hbdSound.hit('tile',id%11===10?2:id%7));
  function positionHit(){
@@ -2139,7 +2151,7 @@ const canvas=layer.querySelector('canvas'), g=canvas.getContext('2d'), hint=laye
  }
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), ease=x=>{x=clamp(x);return x*x*(3-2*x)},lerp=(a,b,x)=>a+(b-a)*x,mix=(a,b,x)=>a.map((v,i)=>lerp(v,b[i],x)),sub=(a,b)=>a.map((x,i)=>x-b[i]),plus=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,k)=>a.map(x=>x*k),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>mul(a,1/Math.hypot(...a)),path=q=>{g.beginPath();q.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()},fill=(q,c)=>{path(q);g.fillStyle=c;g.fill()},pt=(q,u,v)=>mix(mix(q[0],q[1],u),mix(q[3],q[2],u),v),rect=(x,y,a,b)=>[[x,y],[x+a,y],[x+a,y+b],[x,y+b]];
 const face=[{ids:[2,3,1,0],c:'#eadbc3',print:'front'},{ids:[7,6,4,5],c:'#e9d9bf',print:'back'},{ids:[6,2,0,4],c:'#b59b7c'},{ids:[3,7,5,1],c:'#c3aa8c'},{ids:[2,3,7,6],c:'#f4e7cc'},{ids:[0,1,5,4],c:'#9d836a'}];
-function layout(){const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;w=r.width;h=r.height;browserInset=Math.min(48+(parseFloat(getComputedStyle(safeProbe).paddingLeft)||0),Math.max(0,w-96));dpr=Math.min(devicePixelRatio,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);request()}
+function layout(){const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;w=r.width;h=r.height;const safeStyle=getComputedStyle(safeProbe);browserInset=Math.min(48+(parseFloat(safeStyle.paddingLeft)||0),Math.max(0,w-96));desktopBackBottom=Math.max(20,parseFloat(safeStyle.paddingBottom)||0);dpr=Math.min(devicePixelRatio,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);request()}
 function drawPushArrow(quad){
  if(!quad?.length)return;
  const top=Math.min(...quad.map(p=>p[1]));
@@ -2150,7 +2162,7 @@ function drawPushArrow(quad){
  g.beginPath();g.moveTo(-11,5);g.bezierCurveTo(-9,-6,-2,-8,10,-2);
  g.moveTo(4,-7);g.lineTo(10,-2);g.lineTo(3,1);g.stroke();g.restore();
 }
-function showPhase(p){phase=p;pushSurface.hidden=p!=='ready';layer.dataset.phase=p;layer.dataset.view=view;reset.hidden=p!=='ready'&&(p!=='done'||view==='mobile');action.hidden=['done','page','turn','scrub','retract'].includes(p);action.disabled=p!=='ready';action.textContent=p==='ready'?'推第一塊':p==='turn'?'末頁正在翻起':p==='cascade'?'骨牌依次倒下':'翻過末頁';
+function showPhase(p){phase=p;pushSurface.hidden=p!=='ready';layer.dataset.phase=p;layer.dataset.view=view;reset.hidden=p!=='ready'&&(p!=='done'||view==='mobile');action.hidden=['done','page','turn','scrub','retract'].includes(p)||(view==='desktop'&&p==='cascade');action.disabled=p!=='ready';action.textContent=p==='ready'?'推第一塊':p==='turn'?'末頁正在翻起':p==='cascade'?'骨牌依次倒下':'翻過末頁';
 hint.textContent={page:view==='mobile'?'從末頁下緣向上滑':'把右頁向左翻',turn:'保留原來的紙邊',ready:'沿箭頭向右推，也可輕點第一塊',cascade:'骨牌依次倒下…',done:''}[p]}
 function go(){if(phase==='page'||phase==='scrub'){commit()}else if(phase==='ready'){launch=drag*.30;drag=0;start=performance.now();impactClock.start(start);showPhase('cascade')}request()}
 function replay(){hbdSound.stop();impactClock.suspend();launch=0;drag=0;gesture=null;hit=null;showPhase('page');request()}
@@ -2276,9 +2288,7 @@ bookMotionStyle.textContent+=`
  .domino-finale .end-drag:is([data-drag-active],[aria-busy=true]) svg{animation:none}
 }
 @keyframes hb2u-desktop-nudge{50%{transform:translate(-50%,-4px)}}
-@media (max-height:500px) and (min-aspect-ratio:4/3){
- .domino-finale[data-phase=done][data-view=desktop] footer{left:auto;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom))}
-}
+.domino-finale[data-phase=done][data-view=desktop][data-desktop-back-side] footer{left:auto;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom))}
 
 `;
 const finishSensor=document.createElement('button');finishSensor.type='button';finishSensor.className='end-lane';finishSensor.dataset.carouselSensor='';finishSensor.hidden=true;reset.before(finishSensor);
@@ -2320,6 +2330,10 @@ let desktopGrip=null;
 function positionDesktopLift(){
  const box=mosaic.bounds(w,h,dpr);
  Object.assign(desktopLift.style,{left:box.x+'px',top:box.y+'px',width:box.w+'px',height:box.h+'px'});
+ // Match the CSS cue's 31px extension and the 46px Back button. Keep a gap
+ // rather than letting an instructional arrow appear to belong to Back.
+ const nearBack=box.y+box.h+31+8>h-desktopBackBottom-46;
+ layer.toggleAttribute('data-desktop-back-side',nearBack||(h<=500&&w/h>=4/3));
 }
 function syncDesktopLift(){
  const show=phase==='done'&&view==='desktop'&&!layer.hidden;
