@@ -40,8 +40,8 @@ jobs:
           site = pathlib.Path('site')
           assert site.is_dir() and not site.is_symlink()
           approved = set('''index.html full.html carousel-preview.html robots.txt
-          glass-journey.js bridge-canvas.js gymnase-whiteout.js spring-finale.js
-          motion-sprite.webp spring-spread.webp assets/mimas-cassini.jpg
+          glass-journey.js bridge-canvas.js gymnase-whiteout.js carousel-model-cache.js
+          motion-sprite.webp carousel-rotor.webp assets/mimas-cassini.jpg
           great-vibes.woff2 playfair.woff2 domino-fonts-OFL.txt
           carousel-vinish.js carousel-musicbox.glb carousel-cutout.webp carousel-model-ATTRIBUTION.txt carousel-three-LICENSE.txt
           review-three/three.core.min.js review-three/three.module.min.js
