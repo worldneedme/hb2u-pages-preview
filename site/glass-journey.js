@@ -449,6 +449,8 @@ bookMotionStyle.textContent=`
 .book-hinge{position:absolute;inset:0 50% 0 0;z-index:2;transform-origin:100% 50%;transform-style:preserve-3d}
 .book-hinge > .year-left{inset:0;backface-visibility:hidden}
 .book-cover-back{position:absolute;inset:0;backface-visibility:hidden;transform:rotateY(180deg);border-radius:2px 4px 4px 2px;background:linear-gradient(90deg,#273b48,#304957 6%,#344e5d 92%,#46606a);box-shadow:0 18px 40px #04091275,inset 0 0 0 1px #9aa6a33b}
+/* The portrait calendar never displays its reverse cover at rest. WebKit can otherwise composite it over the live age page. */
+.room[data-calendar] .postcard-letter.reading-years:not([data-hinged]) .book-cover-back{display:none}
 .room .letter-finale[data-open=true] :is(.letter-envelope,.foreground-pocket){transition-duration:.65s}
 .room .postcard-letter.reading-years:not([data-hinged]){perspective:none}
 .room .postcard-letter.reading-years .postcard-years{perspective:3000px;perspective-origin:0 50%}
