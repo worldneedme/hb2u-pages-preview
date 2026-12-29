@@ -2,7 +2,17 @@ import { PerspectiveCamera, Vector3 } from './review-three/three.module.min.js';
 import { drawBirthdayBridge, birthdayMirrorReveal } from './bridge-canvas.js';
 import {createWhiteout} from './gymnase-whiteout.js';
 
+import { parseGiftFragment } from './gift-profile.js';
+
 const room=document.querySelector('.room'), control=room.querySelector('.hold');
+const giftEntry=parseGiftFragment(location.hash);
+const giftProfile=giftEntry.kind==='valid'?giftEntry.profile:null;
+if(giftEntry.kind==='invalid'){
+ const main=document.createElement('main');main.lang='zh-Hant';
+ main.setAttribute('role','alert');main.textContent='這份生日連結不完整，或目前不支援這個版本。請向送禮人取得原始連結。';
+ main.style.cssText='max-width:28em;margin:32vh auto;padding:0 22px;text-align:center;color:#eae3d8;line-height:1.7;';
+ room.replaceChildren(main);
+}else{
 // Delegate only the other physical affordances. Text on the letter and age pages remains selectable.
 for(const type of ['contextmenu','dragstart'])room.addEventListener(type,e=>{
  if(e.target instanceof Element && e.target.closest('.date-seal,.page-corner,.year-nav button,.postcard-turn,.postcard-art,.zodiac-art'))e.preventDefault();
@@ -261,12 +271,12 @@ const camera=new PerspectiveCamera(58,1,.1,60), point=new Vector3();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let w=1,h=1,scale=1,touch=false,raf=0,last=0,fractureTime=0,boost=0,lastShade=0;
 let stage='seal',bridgeLanding=null,bridgeStart=0,charge=0,armed=false,releasing=false,sealOpenedAt=0;
-const enter=new URLSearchParams(location.search), carry=enter.get('handoff')==='1',bridgeFrom=carry?.54:0;
+const enter=new URLSearchParams(giftProfile?'':location.search), carry=enter.get('handoff')==='1',bridgeFrom=carry?.54:0;
 const rawDemoName=new URLSearchParams(location.hash.slice(1)).get('demo-name')||'';
 const safeDemoName=[...rawDemoName.normalize('NFC').replace(/[^\p{Script=Latin}\p{Mark} '’.-]/gu,'').trim().replace(/\s+/g,' ')].slice(0,50).join('');
 const demoEnglishName='Avery';
 const editedEnglishName=/\p{Script=Latin}/u.test(safeDemoName)?safeDemoName:'';
-const birthdayEnglishName=editedEnglishName||demoEnglishName;
+const birthdayEnglishName=giftProfile?.englishName||editedEnglishName||demoEnglishName;
 const embedded=enter.get('embedded')==='1'&&window.parent!==window;
 const jumpParam=enter.get('scene');
 const jump=['bridge-review','glass','snow','moon','earth','letter'].includes(jumpParam)?jumpParam:null;
@@ -371,6 +381,12 @@ const letterRecipient=document.createElement('bdi');
 letterRecipient.className='letter-recipient';letterRecipient.lang='en';letterRecipient.dir='ltr';
 letterRecipient.textContent=birthdayEnglishName;
 postcard.querySelector('.postcard-eyebrow').after(letterRecipient);
+if(giftProfile){
+ const wish=postcard.querySelector('.postcard-copy p'), date=postcard.querySelector('.postcard-date');
+ wish.replaceChildren(giftProfile.wish[0],document.createElement('br'),giftProfile.wish[1]);
+ date.textContent=giftProfile.celebrationDate.slice(5).split('-').map(Number).join('.');
+}
+
 if(document.fonts)queueMicrotask(()=>{
  document.fonts.load('400 100px "Great Vibes"',letterRecipient.textContent).then(()=>{
   const ink=document.createElement('canvas').getContext('2d');
@@ -571,7 +587,7 @@ const frontPocket=document.createElement('div');frontPocket.className='paper-poc
 const postcardControl=document.createElement('button');postcardControl.type='button';postcardControl.className='postcard-turn';postcardControl.lang='zh-Hant';postcardControl.hidden=true;postcardControl.textContent='橫過來，或點這裡看明信片';room.append(postcardControl);
 let letterSettling=false,letterSettleToken=0;
 const landscapeView=matchMedia('(orientation: landscape)');
-const phoneLayoutTest=new URLSearchParams(location.search).get('phone-test')==='1';
+const phoneLayoutTest=enter.get('phone-test')==='1';
 const phoneQuery=matchMedia(phoneLayoutTest?'all':'(max-width: 600px), (pointer: coarse) and (max-width: 1024px)');
 let calendarMode=phoneQuery.matches;
 const phoneView={get matches(){return calendarMode;}};
@@ -715,7 +731,7 @@ phoneQuery.addEventListener('change',()=>endPageHold());
 const windUI=document.createElement('div');windUI.className='book-wind';windUI.lang='zh-Hant';windUI.hidden=true;
 windUI.innerHTML='<button type="button" aria-pressed="false">開啟吹氣翻頁</button><span class="book-wind-status" role="status" aria-live="polite"></span><button type="button" class="book-wind-test" hidden>按住模擬吹氣</button>';room.append(windUI);
 const windButton=windUI.querySelector('button'),windMessage=windUI.querySelector('.book-wind-status'),testWind=windUI.querySelector('.book-wind-test');
-const windQuery=new URLSearchParams(location.search);
+const windQuery=enter;
 testWind.hidden=windQuery.get('wind-test')!=='1';
 const windDiagnostic=windQuery.get('wind-diagnostics')==='1',windTimeline=[];
 let windStartedAt=0;
@@ -1630,8 +1646,9 @@ const seal=finale.querySelector('.date-seal');
 const recipient='demo';
 // This preview has no recipient input. Keep the existing demo name and birthday scoped here.
 const demoSealProfile={name:'小星',birthYear:2000,birthDate:'2000-02-27'};
-let recipientName=demoSealProfile.name;
-birthYear=demoSealProfile.birthYear;zodiacBirthDate=demoSealProfile.birthDate;
+let recipientName=giftProfile?.englishName||demoSealProfile.name;
+birthYear=giftProfile?.birthYear??demoSealProfile.birthYear;
+zodiacBirthDate=giftProfile?.birthDate||demoSealProfile.birthDate;
 function sealDateLabel(year,dob){
  const parts=String(dob??'').match(/^(\d{4})(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?)?$/);
  const yy=Number.isInteger(year)?String(year):parts?.[1];
@@ -1645,7 +1662,7 @@ function sealDateLabel(year,dob){
 const sealNameLine=seal.querySelector('[data-seal-part="name"]');
 seal.querySelector('[data-seal-part="birth"] textPath').textContent=sealDateLabel(birthYear,zodiacBirthDate);
 sealNameLine.querySelector('textPath').textContent=(typeof birthdayEnglishName==='string'?birthdayEnglishName:'Avery').toUpperCase();
-seal.querySelector('[data-seal-part="age"]').textContent=Number.isInteger(birthYear)&&birthYear>=1901&&birthYear<=2026?String(2026-birthYear):'';
+seal.querySelector('[data-seal-part="age"]').textContent=Number.isInteger(birthYear)&&birthYear>=1901&&birthYear<=2026?String(giftProfile?.age??2026-birthYear):'';
 let fittedSealName=null;
 function fitEngravedSeal(){
  const name=sealNameLine.textContent;
@@ -2089,7 +2106,7 @@ function createDominoFinale(host,hbdSound,onExit){
  }
 
 const canvas=layer.querySelector('canvas'), g=canvas.getContext('2d'), hint=layer.querySelector('.hint'), action=byId('action'), reset=byId('reset'), reduce=matchMedia('(prefers-reduced-motion: reduce)');let w,h,dpr,view='mobile',phase='page',start=0,drag=0,gesture=null,hit=null,frame=0,launch=0;
- const greetingName=editedEnglishName?birthdayEnglishName:birthdayEnglishName.toUpperCase();
+ const greetingName=giftProfile||editedEnglishName?birthdayEnglishName:birthdayEnglishName.toUpperCase();
  const mosaicFontCSS=document.createElement('style');
  mosaicFontCSS.textContent='@font-face{font-family:"Playfair Display";font-weight:500;src:url(./playfair.woff2) format("woff2")}@font-face{font-family:"Great Vibes";font-weight:400;src:url(./great-vibes.woff2) format("woff2")}';
  document.head.append(mosaicFontCSS);
@@ -2502,7 +2519,7 @@ function openCarousel(motionDriven){
  };
  closeCarousel=cleanup;host.append(shell);
  deadline=setTimeout(()=>cleanup(true),5600);
- close.addEventListener('click',()=>{cleanup();window.location.assign('./full.html');});
+ close.addEventListener('click',()=>{cleanup();if(giftProfile)window.location.reload();else window.location.assign('./full.html');});
  loadCarouselModule().then(async ({mountCarousel})=>{
   if(cancelled)return;
   const snap=mosaic.snapshot(w,h,dpr);
@@ -2553,5 +2570,7 @@ action.addEventListener('click',go);reset.addEventListener('click',()=>{hide();o
   else {showPhase('page');layout();go();}
  }
  return {open,hide,scrub,commit,retract};
+
+}
 
 }
