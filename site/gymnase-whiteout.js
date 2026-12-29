@@ -15,7 +15,8 @@ export function createWhiteout(canvas) {
 
   const floatOk = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const small = Math.min(screen.width, screen.height) < 700;
+  const coarseTablet = matchMedia("(pointer: coarse) and (max-width: 1024px)").matches;
+  const small = Math.min(screen.width, screen.height) < 700 || coarseTablet;
   const COUNT = small ? 100000 : 260000;
   const EXPOSURE_TIME = 1 / 35;
   const CHARGE = 0.9;

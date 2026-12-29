@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>黑镜 · 场景确认</title>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>google-hbd</title>
 <!--
 Adapted from "Black Mirror (CSS) title animation" by robjoeol (Rob O'Leary),
 https://codepen.io/robjoeol/pen/OPRYqMJ — MIT (CodePen public Pens).
@@ -64,8 +64,8 @@ body{margin:0;background:var(--bg);color:#f5f1ec;font:14px system-ui,sans-serif}
 .caption{position:absolute;z-index:4;pointer-events:none;bottom:max(40px,calc(env(safe-area-inset-bottom) + 25px));left:20px;right:20px;text-align:center;color:var(--soft);font-size:11px;letter-spacing:.3em}.caption p{margin:0 0 13px}.room[data-journey=seal] .caption progress:not([hidden]){position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap}.room[data-journey=seal] .caption p{margin-bottom:0}.caption progress{display:block;margin:auto;width:72px;height:1px;accent-color:#d5c6b7}.replay{display:none;pointer-events:auto;margin:14px auto 0;padding:6px 3px;border:0;border-bottom:1px solid #8c847b4d;color:#b4aaa2;background:none;cursor:pointer;font:inherit}.room[data-state=broken] .replay{display:block}
 @media(max-width:600px){.mirror{width:97vw;height:40svh}.word{font-size:clamp(58px,21vw,133px)}.caption{bottom:max(55px,calc(env(safe-area-inset-bottom) + 34px))}}
 @media(prefers-reduced-motion:reduce){.mirror{transition:none;transform:none}.room[data-state=broken] .part{animation-duration:1ms!important}.room[data-state=holding] .reflection{animation:none}}
-.room[data-journey=bridge] .mirror{opacity:var(--bridge-reveal,0)}.room[data-journey=bridge] .hold{pointer-events:none}.room[data-journey=bridge] .caption{opacity:0}.flight-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}.room[data-journey=snow] .mirror,.room[data-journey=moon] .mirror,.room[data-journey=earth] .mirror{opacity:0}.room[data-journey=dust] .mirror{animation:separate-fade 950ms 130ms forwards}@keyframes separate-fade{to{opacity:0;filter:blur(2px)}}.room[data-journey=dust] .replay,.room[data-journey=snow] .replay,.room[data-journey=moon] .replay{display:none}.journey-end{position:absolute;z-index:2;top:57%;left:0;right:0;text-align:center;pointer-events:none;color:#eae5dc}.journey-end h1{font-weight:300;letter-spacing:.035em;line-height:.9;margin:0;font-size:clamp(46px,9vw,112px)}.journey-end p{color:#c5bcb0;margin:17px 26px;font-size:clamp(12px,2vw,17px);letter-spacing:.07em}.room[data-journey=earth] .caption{bottom:max(22px,calc(env(safe-area-inset-bottom) + 14px))}.room[data-inspect=yes][data-journey=bridge] .caption{opacity:1}.room[data-inspect=yes] .caption{color:#dfd5c7}
- .room[data-journey=dust] .mirror{animation:separate-fade 1520ms 360ms cubic-bezier(.36,0,.65,1) forwards}.room progress[hidden]{display:none}.journey-end{opacity:var(--date-reveal,1)}
+.room[data-journey=bridge] .mirror{opacity:var(--bridge-reveal,0)}.room[data-journey=bridge] .hold{pointer-events:none}.room[data-journey=bridge] .caption{opacity:0}.flight-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}.room[data-journey=snow] .mirror,.room[data-journey=moon] .mirror,.room[data-journey=earth] .mirror{opacity:0}@keyframes separate-fade{to{opacity:0;filter:blur(2px)}}.room[data-journey=dust] .replay,.room[data-journey=snow] .replay,.room[data-journey=moon] .replay{display:none}.journey-end{position:absolute;z-index:2;top:57%;left:0;right:0;text-align:center;pointer-events:none;color:#eae5dc}.journey-end h1{font-weight:300;letter-spacing:.035em;line-height:.9;margin:0;font-size:clamp(46px,9vw,112px)}.journey-end p{color:#c5bcb0;margin:17px 26px;font-size:clamp(12px,2vw,17px);letter-spacing:.07em}.room[data-journey=earth] .caption{bottom:max(22px,calc(env(safe-area-inset-bottom) + 14px))}.room[data-inspect=yes][data-journey=bridge] .caption{opacity:1}.room[data-inspect=yes] .caption{color:#dfd5c7}
+ .room[data-journey=dust] .mirror{animation:separate-fade 1480ms 240ms cubic-bezier(.32,0,.58,1) forwards}.room progress[hidden]{display:none}.journey-end{opacity:var(--date-reveal,1)}
     .room[data-state=holding] #title-text {
       animation-name: scale, blur, quiver, shake;
       animation-duration: 3s, 142ms, 100ms, 50ms;
@@ -235,7 +235,7 @@ body{margin:0;background:var(--bg);color:#f5f1ec;font:14px system-ui,sans-serif}
 .paper-body::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 52% 0,#2d1f146f,transparent 53%);opacity:.42}
 .paper-pocket{background:linear-gradient(157deg,#e8dcc5,#b8aa91);clip-path:polygon(0 10%,50% 60%,100% 10%,100% 100%,0 100%);box-shadow:inset 0 -1px #e8dac273}
 .paper-pocket::before{content:"";position:absolute;inset:0;background:linear-gradient(35deg,#9c896619,transparent 49%,#bcb09a3b 50%,transparent 58%),linear-gradient(145deg,transparent 49%,#f6eddb42 50%,transparent 60%)}
-.letter-flap{inset:0 0 auto;height:47%;clip-path:none;background:none;transform-origin:50% 0;transform-style:preserve-3d;transform:rotateX(var(--paper-turn,0deg));transition:none}
+.letter-flap{inset:0 0 auto;height:47%;clip-path:none;background:none;transform-origin:50% 0;transform-style:preserve-3d;transform:rotateX(var(--paper-turn,0deg));will-change:transform;transition:none}
 .paper-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;clip-path:polygon(0 0,100% 0,100% 9%,61% 80%,53% 97%,50% 100%,47% 97%,39% 80%,0 9%);border-radius:8px 8px 0 0}
 .paper-outer{background:linear-gradient(166deg,#f5ead1 0%,#d7c9ac 56%,#b1a083 100%);box-shadow:inset 0 1px #fff5e5}
 .paper-lining{background:linear-gradient(158deg,#4a4744,#272a31 78%);transform:rotateY(180deg)}
@@ -247,7 +247,8 @@ body{margin:0;background:var(--bg);color:#f5f1ec;font:14px system-ui,sans-serif}
 .letter-finale{--medal-metal:0;--paper-reveal:0}
 .letter-envelope{opacity:var(--paper-reveal)}
 .date-seal{border:0;border-radius:50%;background:#92959c;box-shadow:none;overflow:hidden;isolation:isolate}
-.date-seal::before,.date-seal::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.date-seal::before,.date-seal::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;will-change:opacity,transform;backface-visibility:hidden}
+@media (prefers-reduced-motion:no-preference){.date-seal::before{transform:perspective(360px) scale(calc(1 + var(--medal-metal)*.075)) rotateY(calc(var(--medal-metal)*22deg))}.date-seal::after{transform:perspective(360px) scale(calc(.93 + var(--medal-metal)*.07)) rotateY(calc((1 - var(--medal-metal))*-22deg))}}
 .date-seal::before{z-index:0;opacity:calc(1 - var(--medal-metal));background:radial-gradient(ellipse at 32% 25%,#d3d6df31 5%,transparent 50%,#20263875 96%),url("./assets/mimas-cassini.jpg") 50% 50% / 113% 113% no-repeat,radial-gradient(circle at 32% 27%,#ece8e0,#a4a5ae 63%,#414759 96%);filter:saturate(.18)}
 .date-seal::after{z-index:1;opacity:var(--medal-metal);background:radial-gradient(ellipse at 28% 19%,#efdfc3,#c2aa85 29%,#807061 68%,#4b443e 100%);box-shadow:inset 0 0 0 1px #f5e8d5a1,inset 0 0 0 3px #5b4a3969}
 .date-seal svg,.date-seal span{z-index:2;opacity:var(--medal-metal)}
@@ -272,7 +273,7 @@ body{margin:0;background:var(--bg);color:#f5f1ec;font:14px system-ui,sans-serif}
 
 /* 2025 EarthScene coin face: .35D text arc, 32 dots at .45D,
    Georgia .40D age and .09D inscription. Only the metal palette is changed. */
-.date-seal::after{background:linear-gradient(145deg,#e6e7ea,#a6a9af);box-shadow:inset 1px 1px 2px #ffffff68,inset -1px -1px 2px #6b737d4f}
+.date-seal::after{background:linear-gradient(115deg,transparent 28%,rgba(255,255,255,.32) 48%,rgba(255,255,255,.08) 54%,transparent 72%),linear-gradient(145deg,#e6e7ea,#a6a9af);background-size:220% 100%,100% 100%;background-position:calc(130% - var(--medal-metal)*140%) 0,0 0;box-shadow:inset 1px 1px 2px #ffffff68,inset -1px -1px 2px #6b737d4f}
 .legacy-medal-dots{fill:#eef1f6;filter:drop-shadow(0 .27px .21px #59636e)}
 .coin-name{font:600 9px Georgia,serif;fill:#f2f4f6;stroke:#59626c;stroke-width:.19;paint-order:stroke fill;letter-spacing:0;text-anchor:middle;filter:none}
 .date-seal .coin-age{font-family:Georgia,serif;font-size:calc(var(--seal-size)*.4);font-weight:700;color:#f0f3f5;text-shadow:1px 1px 0 #59646f,-1px -1px 0 #fff6;letter-spacing:0;translate:none}
@@ -322,9 +323,9 @@ body{margin:0;background:var(--bg);color:#f5f1ec;font:14px system-ui,sans-serif}
 
 /* The coin peels off one edge before the pocket opens. */
 .letter-finale[data-open=true] .date-seal{
- z-index:3;transform-origin:24% 60%;
+ z-index:3;transform-origin:24% 60%;will-change:transform,opacity;
  transform:perspective(290px) translate(var(--seal-shift,0px),var(--seal-lift,0px)) rotate(var(--seal-roll,0deg)) rotateY(var(--seal-tilt,0deg));
- filter:drop-shadow(0 2px 2px #191d2970);
+ filter:drop-shadow(0 3px 5px #191d2978);
 }
 .date-seal:not(:disabled):active{scale:.98;filter:brightness(1.04)}
 .seal-seam{position:absolute;top:47%;left:17%;width:66%;height:27%;z-index:5;pointer-events:none;opacity:var(--seam-beam,0);background:radial-gradient(ellipse closest-side at 50% 57%,#fff1c3cc,#ffd79155 46%,transparent 85%);clip-path:polygon(3% 0,50% 40%,97% 0,71% 53%,50% 75%,29% 53%);mix-blend-mode:screen}

@@ -2,18 +2,19 @@
 const mix=(a,b,t)=>a+(b-a)*t;
 const clamp=t=>Math.max(0,Math.min(1,t));
 const ease=t=>{t=clamp(t);return t*t*(3-2*t);};
+const ease5=t=>{t=clamp(t);return t*t*t*(t*(t*6-15)+10);};
 let seed=5119;
 const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const lamps=Array.from({length:160},()=>({phase:rand(),a:rand()*Math.PI*2,spread:rand(),power:rand(),tint:rand()}));
 export const birthdayMirrorReveal=t=>ease((t-.57)/.43);
 export function drawBirthdayBridge(ctx,w,h,t,inspect=false) {
   t=clamp(t);
-  const merge=ease((t-.58)/.42), tone=ease((t-.35)/.60), ow=w/2, oh=h*.47, size=Math.hypot(w,h);
-  const phaseTime=t<=.54?t:.54+.46*(1-((1-t)/.46)**2)/2;
+  const merge=ease5((t-.56)/.44), tone=ease5((t-.32)/.64), ow=w/2, oh=h*.47, size=Math.hypot(w,h);
+  const tail=clamp((t-.54)/.46), phaseTime=t<=.54?t:.54+.46*(1-(1-tail)**3)/2.2;
   ctx.save();ctx.clearRect(0,0,w,h);ctx.globalAlpha=1;ctx.fillStyle='#020305';ctx.fillRect(0,0,w,h);
   const aura=ctx.createRadialGradient(ow,oh,0,ow,oh,size*.46);
   aura.addColorStop(0,`rgb(${Math.round(mix(38,29,tone))},${Math.round(mix(48,28,tone))},${Math.round(mix(68,32,tone))})`);aura.addColorStop(.44,'#0e1119');aura.addColorStop(1,'#020305');
-  ctx.globalAlpha=(inspect?1:0.9)*(1-merge);ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
+  ctx.globalAlpha=(inspect?1:0.9)*(1-ease(merge));ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
   const n=w<600?99:lamps.length;
   for(let i=0;i<n;i++){
     const q=lamps[i], dx=Math.cos(q.a), dy=Math.sin(q.a);
@@ -47,7 +48,7 @@ export function warmBirthdayScene(path) {
   frame.title='2026 生日画面';frame.tabIndex=-1;frame.setAttribute('aria-hidden','true');
   frame.src=url.href;
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  Object.assign(frame.style,{position:'fixed',inset:'0',width:'100%',height:'100%',border:'0',zIndex:'12001',opacity:'0',pointerEvents:'none',background:'#020305',transition:reducedMotion?'none':'opacity 550ms cubic-bezier(.22,1,.36,1)',willChange:'opacity'});
+  Object.assign(frame.style,{position:'fixed',inset:'0',width:'100%',height:'100%',border:'0',zIndex:'12001',opacity:'0',transform:reducedMotion?'none':'scale(1.015)',pointerEvents:'none',background:'#020305',transition:reducedMotion?'none':'opacity 550ms cubic-bezier(.22,1,.36,1),transform 650ms cubic-bezier(.16,1,.3,1)',willChange:'opacity,transform'});
   let ready=false, used=false;
   const hear=e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==='hbd-preview-ready')ready=true;};
   addEventListener('message',hear);document.body.append(frame);
@@ -56,7 +57,7 @@ export function warmBirthdayScene(path) {
     sendBirthdayBridge(()=>{
       removeEventListener('message',hear);
       if(!ready){url.searchParams.delete('embedded');location.assign(url.href);return;}
-      frame.tabIndex=0;frame.removeAttribute('aria-hidden');frame.style.pointerEvents='auto';requestAnimationFrame(()=>requestAnimationFrame(()=>{frame.style.opacity='1';}));
+      frame.tabIndex=0;frame.removeAttribute('aria-hidden');frame.style.pointerEvents='auto';requestAnimationFrame(()=>requestAnimationFrame(()=>{frame.style.opacity='1';frame.style.transform='scale(1)';}));
       frame.contentWindow.postMessage({type:'hbd-preview-start'},location.origin);
       frame.focus();
     });
