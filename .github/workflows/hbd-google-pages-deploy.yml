@@ -1,0 +1,201 @@
+name: Deploy HB2U google preview
+
+on:
+  push:
+    branches: [google]
+    paths:
+      - site/**
+      - .github/workflows/hbd-google-pages-deploy.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hb2u-google-pages-preview-${{ github.repository_id }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: ${{ github.repository == 'worldneedme/hb2u-pages-preview' && github.ref == 'refs/heads/google' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Stage only the approved static preview
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re, shutil, subprocess
+          assert os.environ['GITHUB_REPOSITORY'] == 'worldneedme/hb2u-pages-preview'
+          assert os.environ['GITHUB_REF'] == 'refs/heads/google'
+          repo_id = os.environ['GITHUB_REPOSITORY_ID']
+          assert repo_id == '1516674360', 'Wrong preview repository ID'
+          sha = os.environ['GITHUB_SHA']
+          assert re.fullmatch(r'[0-9a-f]{40}', sha)
+          assert subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == sha
+          site = pathlib.Path('site')
+          assert site.is_dir() and not site.is_symlink()
+          approved = set('''index.html full.html carousel-preview.html robots.txt
+          glass-journey.js bridge-canvas.js gymnase-whiteout.js spring-finale.js
+          motion-sprite.webp spring-spread.webp assets/mimas-cassini.jpg
+          great-vibes.woff2 playfair.woff2 domino-fonts-OFL.txt
+          carousel-vinish.js carousel-musicbox.glb carousel-cutout.webp carousel-model-ATTRIBUTION.txt carousel-three-LICENSE.txt
+          review-three/three.core.min.js review-three/three.module.min.js
+          zodiac-prints/HB2U-Traditional-Kai.woff zodiac-prints/WenKaiTC-OFL.txt
+          zodiac-prints/HB2U-Traditional-Kai-supplement.woff'''.split())
+          approved.update(f'zodiac-prints/{a}.webp' for a in
+                          'rat ox tiger rabbit dragon snake horse goat monkey rooster dog pig'.split())
+          files = set()
+          for path in site.rglob('*'):
+              assert not path.is_symlink(), f'Symlink forbidden: {path}'
+              if path.is_file():
+                  files.add(path.relative_to(site).as_posix())
+          assert approved <= files <= approved | {'部署说明-Muse.txt'}, 'Unexpected or missing static files'
+          assert (site / 'index.html').read_bytes() == (site / 'full.html').read_bytes()
+          stage = pathlib.Path(os.environ['RUNNER_TEMP']) / 'hb2u-google-upload'
+          stage.mkdir()
+          for name in sorted(approved):
+              assert (site / name).stat().st_size > 0, f'Empty asset: {name}'
+              target = stage / name
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(site / name, target)
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              print(f'HB2U_STAGE={stage}', f'HB2U_PAGES_PROJECT=hb2u-dot-google-{repo_id}', sep='\n', file=env)
+          PY
+      - name: Install pinned deploy tool without cloud credentials
+        shell: bash
+        run: npm install --prefix "$RUNNER_TEMP/hb2u-wrangler" --no-audit --no-fund wrangler@4.57.0
+      - name: Create if needed and deploy the isolated google Pages project
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          CI: 'true'
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, subprocess, tempfile, urllib.request, urllib.error
+          account = os.environ['CLOUDFLARE_ACCOUNT_ID']
+          token = os.environ['CLOUDFLARE_API_TOKEN']
+          if not re.fullmatch(r'[0-9a-fA-F]{32}', account) or not token:
+              raise SystemExit('Missing/invalid CLOUDFLARE_ACCOUNT_ID variable or CLOUDFLARE_API_TOKEN secret')
+          account = account.lower()
+          project = os.environ['HB2U_PAGES_PROJECT']
+          hostname = f'{project}.pages.dev'
+          stage = pathlib.Path(os.environ['HB2U_STAGE'])
+          api = f'https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects'
+          marker = 'hb2u-google-binding.txt'
+          binding = ('HB2U google Pages preview v1\n' + os.environ['GITHUB_REPOSITORY'] + '\n' +
+                     os.environ['GITHUB_REPOSITORY_ID'] + '\n' + hashlib.sha256(account.encode()).hexdigest() + '\n').encode()
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          client = urllib.request.build_opener(NoRedirect())
+          def request_api(route='', body=None, allow_404=False):
+              req = urllib.request.Request(api + route, headers={
+                  'Authorization': 'Bearer ' + token, 'Accept': 'application/json',
+                  'Content-Type': 'application/json',
+              }, data=json.dumps(body).encode() if body is not None else None)
+              try:
+                  with client.open(req, timeout=25) as response:
+                      response_body = json.load(response)
+              except urllib.error.HTTPError as exc:
+                  if allow_404 and exc.code == 404:
+                      return None
+                  try:
+                      codes = [e.get('code') for e in json.load(exc).get('errors', []) if isinstance(e.get('code'), int)]
+                  except Exception:
+                      codes = []
+                  raise SystemExit(f'Cloudflare Pages API blocked: HTTP {exc.code}, codes {codes}') from None
+              if not response_body.get('success'):
+                  raise SystemExit('Cloudflare Pages API did not confirm success; deployment stopped')
+              return response_body
+          def verify_project(item):
+              if not (item.get('name') == project and item.get('subdomain') == hostname and
+                      item.get('production_branch') == 'main' and not item.get('source') and
+                      all(d == hostname for d in (item.get('domains') or []))):
+                  raise SystemExit('Pages project/branch/domain/source mismatch; refused to deploy')
+          current = request_api('/' + project, allow_404=True)
+          if current is None:
+              created = request_api('', {'name': project, 'production_branch': 'main'})
+              verify_project(created['result'])
+              print('Created isolated google Pages project')
+          else:
+              verify_project(current['result'])
+              print('Verified existing isolated google Pages project')
+          (stage / marker).write_bytes(binding)
+          tool = pathlib.Path(os.environ['RUNNER_TEMP']) / 'hb2u-wrangler/node_modules/.bin/wrangler'
+          with tempfile.TemporaryFile() as log:
+              result = subprocess.run([str(tool), 'pages', 'deploy', str(stage), '--project-name', project,
+                                       '--branch', 'main', '--commit-hash', os.environ['GITHUB_SHA']],
+                                      stdout=log, stderr=log, cwd=os.environ['RUNNER_TEMP'], timeout=300)
+              if result.returncode:
+                  log.seek(0)
+                  data = log.read(256 * 1024).decode('utf-8', 'replace')
+                  codes = sorted(set(re.findall(r'\[code:\s*(\d+)\]', data)))
+                  raise SystemExit(f'Wrangler failed (exit {result.returncode}); Cloudflare codes: {codes}')
+          verify_project(request_api('/' + project)['result'])
+          print('Deployed to', hostname)
+          PY
+      - name: Verify public site anonymously in three rounds
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, secrets, time, urllib.error, urllib.parse, urllib.request
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          client = urllib.request.build_opener(NoRedirect())
+          stage = pathlib.Path(os.environ['HB2U_STAGE'])
+          base = 'https://' + os.environ['HB2U_PAGES_PROJECT'] + '.pages.dev/'
+          html_paths = {'index.html': '', 'full.html': 'full', 'carousel-preview.html': 'carousel-preview'}
+          expected = [(p.relative_to(stage).as_posix(), p.read_bytes())
+                      for p in sorted(stage.rglob('*')) if p.is_file()]
+          expected.sort(key=lambda a: a[0] != 'index.html')
+          def check_round():
+              nonce, errors, count = secrets.token_hex(8), [], 0
+              deadline = time.monotonic() + 52
+              for name, data in expected:
+                  remaining = deadline - time.monotonic()
+                  if remaining < 1:
+                      break
+                  count += 1
+                  url = base + urllib.parse.quote(html_paths.get(name, name), safe='/') + '?verify=' + nonce
+                  req = urllib.request.Request(url, headers={'Cache-Control': 'no-cache', 'Accept-Encoding': 'identity'})
+                  try:
+                      with client.open(req, timeout=min(7, remaining)) as r:
+                          if (r.headers.get('CF-Mitigated') or '').lower().strip() == 'challenge':
+                              raise SystemExit('Cloudflare challenged anonymous client; no verified link')
+                          if r.status != 200 or r.geturl() != url:
+                              errors.append((name, f'http-{r.status}'))
+                          elif r.read(len(data) + 1) != data:
+                              errors.append((name, 'byte-mismatch'))
+                  except urllib.error.HTTPError as exc:
+                      errors.append((name, f'http-{exc.code}'))
+                      exc.close()
+                  except OSError as exc:
+                      errors.append((name, f'network-{type(exc).__name__}'))
+              return errors, count
+          good = failures = 0
+          while good < 3:
+              errors, count = check_round()
+              if not errors and count == len(expected):
+                  good += 1
+                  print(f'Anonymous smoke {good}/3 passed ({count} exact files)')
+              else:
+                  failures += 1
+                  good = 0
+                  print(f'failures={errors[:12]} checked={count}/{len(expected)}')
+                  if failures == 3:
+                      raise SystemExit('Three smoke failures; no verified preview link')
+              if good < 3:
+                  time.sleep(8)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as s:
+              print('### Verified google preview', base + '?preview=google', '',
+                    'Commit: `' + os.environ['GITHUB_SHA'] + '`',
+                    'Three consecutive anonymous checks passed.', sep='\n', file=s)
+          PY
