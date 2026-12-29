@@ -46,7 +46,8 @@ export function warmBirthdayScene(path) {
   const frame=document.createElement('iframe');
   frame.title='2026 生日画面';frame.tabIndex=-1;frame.setAttribute('aria-hidden','true');
   frame.src=url.href;
-  Object.assign(frame.style,{position:'fixed',inset:'0',width:'100%',height:'100%',border:'0',zIndex:'12001',opacity:'0',pointerEvents:'none',background:'#020305'});
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  Object.assign(frame.style,{position:'fixed',inset:'0',width:'100%',height:'100%',border:'0',zIndex:'12001',opacity:'0',pointerEvents:'none',background:'#020305',transition:reducedMotion?'none':'opacity 550ms cubic-bezier(.22,1,.36,1)',willChange:'opacity'});
   let ready=false, used=false;
   const hear=e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==='hbd-preview-ready')ready=true;};
   addEventListener('message',hear);document.body.append(frame);
@@ -55,7 +56,7 @@ export function warmBirthdayScene(path) {
     sendBirthdayBridge(()=>{
       removeEventListener('message',hear);
       if(!ready){url.searchParams.delete('embedded');location.assign(url.href);return;}
-      frame.tabIndex=0;frame.removeAttribute('aria-hidden');frame.style.opacity='1';frame.style.pointerEvents='auto';
+      frame.tabIndex=0;frame.removeAttribute('aria-hidden');frame.style.pointerEvents='auto';requestAnimationFrame(()=>requestAnimationFrame(()=>{frame.style.opacity='1';}));
       frame.contentWindow.postMessage({type:'hbd-preview-start'},location.origin);
       frame.focus();
     });
