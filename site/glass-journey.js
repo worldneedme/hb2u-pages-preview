@@ -1871,7 +1871,7 @@ function makeDominoContactClock(count,hit){
   }
  };
 }
-function createBirthdayMosaic(g,getName,onReady){
+function createBirthdayMosaic(g,getName,onReady,inputInset=()=>null){
 const rm=matchMedia('(prefers-reduced-motion:reduce)'), H=.964,HH=Math.PI/2,T=.063,D=1.18,COLS=11,ROWS=9,SIDE=COLS-1+H,P=(SIDE-D)/(ROWS-1),step=70,duration=235,WAVE=1060;
 const clamp=(x,l=0,h=1)=>Math.max(l,Math.min(h,x));
 const inkOffset=(SIDE-(3*1.27+1.24))/2,quietLane=j=>j<2||j>=7;
@@ -1926,12 +1926,22 @@ const end=WAVE+step*(COLS-1)+50+duration;
 function plot(w,h,ms) {
  const k=clamp((ms-140)/(end-140)),cam=k*k*(3-2*k),portrait=w<=h,midY=h*(portrait?.53:.455);
  const firstScale=Math.max(.5,Math.min((w-35)/(SIDE+2.30),h*.067));
- // Grow only as the fallen pieces resolve into the square. Keep the
- // standing tile, touch target and initial paper corners exactly as before.
+ // Grow only as the fallen pieces resolve into the square; the settled scale is fixed.
  const safeSide=Math.max(1,Math.min(w-24,2*(midY-14),2*(h-midY-(portrait?74:72))));
  const settledScale=Math.min(firstScale*(portrait?1.10:1.055),safeSide/SIDE);
- const S=firstScale+(settledScale-firstScale)*cam,ox=(w-SIDE*S)/2,oy=midY-SIDE*S*.5;
- return {S,p:(x,y,z)=>[ox+x*S+(y-SIDE*.5)*S*.17*(1-cam),oy+x*S*.055*(1-cam)+y*S*(.82+.18*cam)-z*S*(.81-.22*cam)]};
+ let S=firstScale+(settledScale-firstScale)*cam,ox=(w-SIDE*S)/2;
+ const edge=inputInset(),skew=.17*(1-cam);
+ if(edge!==null&&cam<1){
+  // The standing first tile sits inside a browser-safe gutter. Interpolate the
+  // seated perspective into the SAME enlarged, centered square when it lands.
+  const rest=(w-SIDE*settledScale)/2,startLeft=Math.min(edge+12,w-75);
+  const x0=startLeft+(rest-startLeft)*cam,x1=14+(rest-14)*cam;
+  const rim=(SIDE*.5*skew+T*(1-cam));
+  S=Math.min(S,Math.max(.5,(w-x0-x1)/(SIDE+2*rim)));
+  ox=x0+rim*S;
+ }
+ const oy=midY-SIDE*S*.5;
+ return {S,p:(x,y,z)=>[ox+x*S+(y-SIDE*.5)*S*skew,oy+x*S*.055*(1-cam)+y*S*(.82+.18*cam)-z*S*(.81-.22*cam)]};
 }
 function first(w,h,a=0,ms=0) {
  const {p}=plot(w,h,ms),ca=Math.cos(a),sa=Math.sin(a),pt=(u,v,t)=>p(u*sa+t*ca,v,u*ca-t*sa);
@@ -1996,7 +2006,7 @@ return {first,draw,snapshot,bounds,end,leadAngle:(ms,a)=>{const k=clamp(ms/durat
 }
 function createDominoFinale(host,hbdSound,onExit){
  const layer=document.createElement('section');layer.className='domino-finale';layer.lang='zh-Hant';layer.hidden=true;layer.tabIndex=-1;layer.setAttribute('aria-label','末頁 · 多米諾');
- layer.innerHTML='<canvas aria-hidden="true"></canvas><div class="domino-rest-leaf domino-ink" aria-hidden="true" hidden></div><div class="domino-ink domino-first-leaf" aria-hidden="true"></div><button class="domino-push" type="button" tabindex="-1" aria-label="向右推第一塊骨牌" hidden></button><footer><p class="hint" aria-live="polite"></p><div><button id="action" type="button">推第一塊</button><button id="reset" type="button">回到年歲</button></div></footer>';
+ layer.innerHTML='<canvas aria-hidden="true"></canvas><div class="domino-rest-leaf domino-ink" aria-hidden="true" hidden></div><div class="domino-ink domino-first-leaf" aria-hidden="true"></div><button class="domino-push" type="button" aria-label="向右推第一塊骨牌，也可以輕點" hidden></button><footer><p class="hint" aria-live="polite"></p><div><button id="action" type="button">推第一塊</button><button id="reset" type="button">回到年歲</button></div></footer>';
  host.append(layer);
  const byId=id=>layer.querySelector('#'+id), ink=layer.querySelector('.domino-first-leaf'),rest=layer.querySelector('.domino-rest-leaf'),pushSurface=layer.querySelector('.domino-push');
  let pageFrom=null,leftPage=null,held=0,painted=0,tweenStart=null,retractDone=null;
@@ -2017,15 +2027,20 @@ const canvas=layer.querySelector('canvas'), g=canvas.getContext('2d'), hint=laye
  const mosaicFontCSS=document.createElement('style');
  mosaicFontCSS.textContent='@font-face{font-family:"Playfair Display";font-weight:500;src:url(./playfair.woff2) format("woff2")}@font-face{font-family:"Great Vibes";font-weight:400;src:url(./great-vibes.woff2) format("woff2")}';
  document.head.append(mosaicFontCSS);
- const mosaic=createBirthdayMosaic(g,()=>greetingName,()=>{if(!layer.hidden)request()});
+ const safeProbe=document.createElement('span');safeProbe.setAttribute('aria-hidden','true');
+ safeProbe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);';
+ layer.append(safeProbe);
+ let browserInset=48;
+ const mosaic=createBirthdayMosaic(g,()=>greetingName,()=>{if(!layer.hidden)request()},()=>view==='mobile'?browserInset:null);
  function positionHit(){
-  const x=clamp(Math.min(...hit.map(p=>p[0]))-12,0,w-44),y=clamp(Math.min(...hit.map(p=>p[1]))-12,0,h-44);
-  const right=clamp(Math.max(...hit.map(p=>p[0]))+12,x+44,w),bottom=clamp(Math.max(...hit.map(p=>p[1]))+12,y+44,h);
+  const size=view==='mobile'?48:44,safe=view==='mobile'?browserInset:0;
+  const x=clamp(Math.min(...hit.map(p=>p[0]))-12,safe,w-size),y=clamp(Math.min(...hit.map(p=>p[1]))-(view==='mobile'?32:12),0,h-size);
+  const right=clamp(Math.max(...hit.map(p=>p[0]))+12,x+size,w),bottom=clamp(Math.max(...hit.map(p=>p[1]))+12,y+size,h);
   Object.assign(pushSurface.style,{left:x+'px',top:y+'px',width:(right-x)+'px',height:(bottom-y)+'px'});
  }
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), ease=x=>{x=clamp(x);return x*x*(3-2*x)},lerp=(a,b,x)=>a+(b-a)*x,mix=(a,b,x)=>a.map((v,i)=>lerp(v,b[i],x)),sub=(a,b)=>a.map((x,i)=>x-b[i]),plus=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,k)=>a.map(x=>x*k),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>mul(a,1/Math.hypot(...a)),path=q=>{g.beginPath();q.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()},fill=(q,c)=>{path(q);g.fillStyle=c;g.fill()},pt=(q,u,v)=>mix(mix(q[0],q[1],u),mix(q[3],q[2],u),v),rect=(x,y,a,b)=>[[x,y],[x+a,y],[x+a,y+b],[x,y+b]];
 const face=[{ids:[2,3,1,0],c:'#eadbc3',print:'front'},{ids:[7,6,4,5],c:'#e9d9bf',print:'back'},{ids:[6,2,0,4],c:'#b59b7c'},{ids:[3,7,5,1],c:'#c3aa8c'},{ids:[2,3,7,6],c:'#f4e7cc'},{ids:[0,1,5,4],c:'#9d836a'}];
-function layout(){const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;w=r.width;h=r.height;dpr=Math.min(devicePixelRatio,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);request()}
+function layout(){const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;w=r.width;h=r.height;browserInset=Math.min(48+(parseFloat(getComputedStyle(safeProbe).paddingLeft)||0),Math.max(0,w-96));dpr=Math.min(devicePixelRatio,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);request()}
 function drawPushArrow(quad){
  if(!quad?.length)return;
  const top=Math.min(...quad.map(p=>p[1]));
@@ -2106,11 +2121,7 @@ function draw(now){
    return plus(plus(origin,mul(sub(p,origin),volume)),o);
   });
   hit=front.q;
-  if(phase==='ready'){
-   const x=clamp(Math.min(...hit.map(p=>p[0]))-12,0,w-44),y=clamp(Math.min(...hit.map(p=>p[1]))-12,0,h-44);
-   const right=clamp(Math.max(...hit.map(p=>p[0]))+12,x+44,w),bottom=clamp(Math.max(...hit.map(p=>p[1]))+12,y+44,h);
-   Object.assign(pushSurface.style,{left:x+'px',top:y+'px',width:(right-x)+'px',height:(bottom-y)+'px'});
-  }
+  if(phase==='ready')positionHit();
   if(phase!=='done' && (!tf||tf<.32))placeInk(front.q);
   if(k<.14){all.push(front);continue}
  }else if(k<.999){
@@ -2127,11 +2138,10 @@ function draw(now){
  if(phase==='turn'||phase==='cascade'||phase==='retract')request();
 }
 function request(){if(!frame)frame=requestAnimationFrame(draw)}
-const inside=(e,q,margin=16)=>q&&e.clientX-canvas.getBoundingClientRect().left>=Math.min(...q.map(v=>v[0]))-margin&&e.clientX-canvas.getBoundingClientRect().left<=Math.max(...q.map(v=>v[0]))+margin&&e.clientY-canvas.getBoundingClientRect().top>=Math.min(...q.map(v=>v[1]))-margin&&e.clientY-canvas.getBoundingClientRect().top<=Math.max(...q.map(v=>v[1]))+margin;
-pushSurface.addEventListener('pointerdown',e=>{if(phase!=='ready'||gesture||!e.isPrimary||e.button!==0||!inside(e,hit,16))return;if(e.cancelable)e.preventDefault();gesture={id:e.pointerId,x:e.clientX,y:e.clientY};pushSurface.setPointerCapture(e.pointerId);});
+pushSurface.addEventListener('pointerdown',e=>{if(phase!=='ready'||gesture||!e.isPrimary||e.button!==0||!hit?.length)return;if(e.cancelable)e.preventDefault();gesture={id:e.pointerId,x:e.clientX,y:e.clientY};pushSurface.setPointerCapture(e.pointerId);});
 function dist(e){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;return dx>Math.abs(dy)*1.16?dx:0;}
 pushSurface.addEventListener('pointermove',e=>{if(gesture?.id!==e.pointerId)return;drag=clamp(dist(e)/65);request()});
-pushSurface.addEventListener('pointerup',e=>{if(gesture?.id!==e.pointerId)return;const d=dist(e),tap=Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<12;gesture=null;if(d>28||tap)go();else {drag=0;request()}});
+pushSurface.addEventListener('pointerup',e=>{if(gesture?.id!==e.pointerId)return;const d=dist(e),tap=Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<12;gesture=null;if(d>=(view==='mobile'?22:28)||tap)go();else {drag=0;request()}});
 for(const ev of ['pointercancel','lostpointercapture'])pushSurface.addEventListener(ev,()=>{if(!gesture)return;gesture=null;drag=0;request()});
 for(const ev of ['contextmenu','selectstart','dragstart'])pushSurface.addEventListener(ev,e=>e.preventDefault());
 pushSurface.addEventListener('click',e=>{if(e.detail===0&&phase==='ready')go();});
