@@ -323,7 +323,7 @@ body{margin:0;background:var(--bg);color:#f5f1ec;font:14px system-ui,sans-serif}
 .letter-finale[data-open=true] .date-seal{
  z-index:5;transform-origin:24% 60%;
  transform:perspective(290px) translate(var(--seal-shift,0px),var(--seal-lift,0px)) rotate(var(--seal-roll,0deg)) rotateY(var(--seal-tilt,0deg));
- filter:drop-shadow(0 2px 2px #191d2970);
+ overflow:visible;filter:none;box-shadow:0 4px 12px #090e17a1,0 2px 2px #191d2970;
 }
 .date-seal:not(:disabled):active{scale:.98;filter:brightness(1.04)}
 .seal-seam{position:absolute;top:47%;left:17%;width:66%;height:27%;z-index:5;pointer-events:none;opacity:var(--seam-beam,0);background:radial-gradient(ellipse closest-side at 50% 57%,#fff1c3cc,#ffd79155 46%,transparent 85%);clip-path:polygon(3% 0,50% 40%,97% 0,71% 53%,50% 75%,29% 53%);mix-blend-mode:screen}
