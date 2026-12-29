@@ -43,7 +43,7 @@ jobs:
           glass-journey.js bridge-canvas.js gymnase-whiteout.js
           motion-sprite.webp assets/mimas-cassini.jpg
           great-vibes.woff2 playfair.woff2 domino-fonts-OFL.txt
-          carousel-vinish.js carousel-model-cache.js carousel-musicbox.glb carousel-cutout.webp carousel-model-ATTRIBUTION.txt carousel-three-LICENSE.txt
+          carousel-vinish.js carousel-model-cache.js carousel-musicbox.glb carousel-cutout.webp carousel-rotor.webp carousel-model-ATTRIBUTION.txt carousel-three-LICENSE.txt
           review-three/three.core.min.js review-three/three.module.min.js
           zodiac-prints/HB2U-Traditional-Kai.woff zodiac-prints/WenKaiTC-OFL.txt
           zodiac-prints/HB2U-Traditional-Kai-supplement.woff'''.split())

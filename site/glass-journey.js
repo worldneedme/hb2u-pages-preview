@@ -72,16 +72,16 @@ function makeHbdSound({living=()=>true}={}){
  }
  return{unlock,hit,wind,stopWind,stop,setMuted(v){off=Boolean(v);if(off)stop();level();},setQuiet(v){quiet=Boolean(v);if(quiet)stop();level();}};
 }
-function hbdSoundButton(panel,sound,{absolute=true}={}){
+function hbdSoundButton(panel,sound,{absolute=true,allowGesture=()=>true}={}){
  const b=document.createElement('button');b.type='button';b.textContent='啟用音效';b.setAttribute('aria-label','啟用音效');b.setAttribute('aria-pressed','false');
  b.style.cssText=(absolute?'position:absolute;top:max(12px,env(safe-area-inset-top));right:14px;z-index:40;':'position:relative;')+'border:1px solid #997b6663;border-radius:18px;background:#241b16bc;color:#fff1dd;padding:7px 11px;font:12px system-ui;min-height:36px;cursor:pointer;';
  let muted=false,armed=false;const sync=()=>{b.textContent=muted?'音效 關':armed?'音效 開':'啟用音效';b.setAttribute('aria-label',armed&&!muted?'關閉音效':'開啟音效');b.setAttribute('aria-pressed',String(armed&&!muted));};b.addEventListener('click',()=>{muted=armed&&!muted;sound.setMuted(muted);if(!muted)armed=sound.unlock();sync();});panel.append(b);
- const gesture=e=>{if(e.isTrusted&&e.target!==b&&!(e.type==='keydown'&&![' ','Enter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))&&!muted&&!armed){armed=sound.unlock();sync();}};
+ const gesture=e=>{if(e.isTrusted&&e.target!==b&&allowGesture(e)&&!(e.type==='keydown'&&![' ','Enter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))&&!muted&&!armed){armed=sound.unlock();sync();}};
  panel.addEventListener('pointerdown',gesture,{capture:true,passive:true});panel.addEventListener('keydown',gesture,{capture:true});panel.addEventListener('click',gesture,{capture:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)sound.stop();});window.addEventListener('pagehide',()=>sound.stop());return b;
 }
 
-const hbdSound=makeHbdSound();hbdSoundButton(room,hbdSound);
+const hbdSound=makeHbdSound();
 const caption=document.querySelector('#status'), replay=room.querySelector('.replay'), meter=room.querySelector('progress');
 const canvas=document.createElement('canvas');
 canvas.className='flight-canvas';canvas.setAttribute('aria-hidden','true');
@@ -104,8 +104,31 @@ const embedded=enter.get('embedded')==='1'&&window.parent!==window;
 const jumpParam=enter.get('scene');
 const jump=['bridge-review','glass','snow','moon','earth','letter'].includes(jumpParam)?jumpParam:null;
 const soundStart=!embedded&&!jump;
-let arrivedSignal=false, go=!embedded&&!soundStart;
-if(soundStart){const b=document.createElement('button');b.type='button';b.textContent='開啟聲音，開始';b.style.cssText='position:absolute;z-index:41;left:50%;top:72%;transform:translate(-50%,-50%);white-space:nowrap;color:#fff7ee;background:#292029;border:1px solid #c9a18b;border-radius:999px;padding:12px 17px;cursor:pointer';room.append(b);b.addEventListener('click',()=>{go=true;b.remove();});}
+let arrivedSignal=false, go=!embedded&&!soundStart, startGate=null;
+const audioToggle=hbdSoundButton(room,hbdSound,{allowGesture:e=>go||
+ (e.type==='click'&&!!startGate?.contains(e.target))});
+if(soundStart){
+ audioToggle.hidden=true;
+ const css=document.createElement('style');
+ css.textContent=`
+ .bridge-sound-start{position:absolute;z-index:41;left:50%;top:50%;display:grid;place-items:center;box-sizing:border-box;width:clamp(66px,10vw,78px);aspect-ratio:1;transform:translate(-50%,-50%);padding:0;border:1px solid #e9dfd75e;border-radius:50%;background:linear-gradient(152deg,#f4e7d42b,#0713261c 52%,#4a50682b);color:#fff4e4;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:inset 0 1px 1px #fff5,inset 0 -1px 1px #c4bbff35,0 5px 22px #0004;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .18s ease-out,border-color .2s,box-shadow .2s}
+ .bridge-sound-start svg{width:23px;height:23px;pointer-events:none}
+ @media(hover:hover){.bridge-sound-start:hover{border-color:#f7d9ae;box-shadow:inset 0 1px #fff3,0 4px 18px #0006}}
+ .bridge-sound-start:focus-visible{outline:2px solid #f7d9ae;outline-offset:4px}
+ .bridge-sound-start:active{transform:translate(-50%,-50%) scale(.96)}
+ @media(prefers-reduced-motion:reduce){.bridge-sound-start{transition:none}}
+ `;
+ document.head.append(css);
+ const b=document.createElement('button');b.type='button';b.className='bridge-sound-start';b.setAttribute('aria-label','開啟聲音並開始');
+ b.innerHTML='<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.7 18.3 12 8 18.3V5.7Z"/></svg>';
+ startGate=b;room.append(b);
+ b.addEventListener('click',e=>{
+  if(!e.isTrusted||go)return;
+  const hadFocus=document.activeElement===b;
+  go=true;startGate=null;b.remove();audioToggle.hidden=false;
+  if(hadFocus&&e.detail===0)audioToggle.focus({preventScroll:true});
+ });
+}
 if(embedded)addEventListener('message',e=>{if(e.origin===location.origin&&e.source===window.parent&&e.data?.type==='hbd-preview-start')go=true;});
 const inspect=jump==='bridge-review';if(inspect)room.dataset.inspect='yes';
 let seed=404;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -349,7 +372,7 @@ bookMotionStyle.textContent+=`
 .room .mirror {width:min(96%,1120px);min-width:0}
 `;
 bookMotionStyle.textContent+="\n/* One textured face throughout snow, lunar reveal and the silver seal. */\n.letter-finale .date-seal::before{\n background:linear-gradient(109deg,transparent 21%,rgb(4 9 18 / calc(var(--moon-veil,0) * .64)) 65%,rgb(4 9 18 / var(--moon-veil,0)) 100%),var(--moon-print) center / 113% 113% no-repeat;\n filter:saturate(.18) brightness(var(--moon-light,1));\n}\n.room[data-journey=moon] .date-seal{background:transparent;box-shadow:none}\n";
-bookMotionStyle.textContent+='\n@media(hover:hover) and (pointer:fine){.postcard-letter[data-mouse-edge] .page-corner.next::after{opacity:1;transform:scale(1)}}';
+bookMotionStyle.textContent+='\n.room[data-book=true] .year-nav :is(.year-prev,.year-next){display:inline-grid;place-items:center;box-sizing:border-box;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:50%;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}.room[data-book=true] .year-nav :is(.year-prev,.year-next)[hidden]{display:none}.year-nav .year-turn-arrow{width:24px;height:24px;pointer-events:none}.year-nav :is(.year-prev,.year-next):focus-visible{outline:1px solid #e4ca97;outline-offset:2px}.year-nav [data-press-repeat]{box-shadow:inset 0 0 0 1px #f3e3bb9e,0 0 9px #d1ab5d44}.postcard-letter[data-edge-hold="next"] .page-corner.next::after,.postcard-letter[data-edge-hold="prev"] .page-corner.prev::after{opacity:1;transform:scale(1)}';
 document.head.append(bookMotionStyle);
 const frontPocket=document.createElement('div');frontPocket.className='paper-pocket foreground-pocket';frontPocket.setAttribute('aria-hidden','true');finale.append(frontPocket);
 const postcardControl=document.createElement('button');postcardControl.type='button';postcardControl.className='postcard-turn';postcardControl.lang='zh-Hant';postcardControl.hidden=true;postcardControl.textContent='橫過來，或點這裡看明信片';room.append(postcardControl);
@@ -389,54 +412,6 @@ function syncLetterCue(){
 const rotateHint=document.createElement('span');rotateHint.className='rotate-book-hint';rotateHint.lang='zh-Hant';rotateHint.textContent='橫過來，可看雙頁';rotateHint.hidden=true;room.append(rotateHint);
 const corners=[-1,1].map(delta=>{const el=document.createElement('button');el.className='page-corner '+(delta<0?'prev':'next');el.type='button';el.hidden=true;el.tabIndex=-1;el.setAttribute('aria-label',delta<0?'翻到上一年':'翻到下一年');postcard.append(el);return el;});
 let autoOpenArmed=false,cardReady=false,bookMode=false,birthYear=null,nowYear=null,turning=false,bookToken=0,activeTarget=null,queuedTurns=[],drag=null,hintSeen=false,hintTimer=0;
-const hoverDesktop=matchMedia('(hover:hover) and (pointer:fine)');
-const hoverDwell=380,hoverSettleGap=120;
-let hoverPoint=null,hoverTimer=0,hoverEpoch=0,hoverFlight=null;
-function hoverSpreadReady(){
- return hoverDesktop.matches&&!isCalendar()&&!phoneQuery.matches&&!narrowBook.matches&&bookMode&&!viewPending
-  &&!dominoShown&&!document.hidden&&!postcard.hidden&&!postcard.hasAttribute('data-hinged')
-  &&Number.isInteger(nowYear)&&nowYear<2026;
-}
-function atDesktopEdge(point){
- if(!point||!hoverSpreadReady())return false;
- const b=postcard.getBoundingClientRect(),edge=Math.max(38,Math.min(78,b.width*.13));
- return point.x>=b.right-edge&&point.x<b.right&&point.y>=b.top&&point.y<b.bottom;
-}
-function endDesktopHover(){
- if(!hoverPoint&&!hoverTimer&&!postcard.hasAttribute('data-mouse-edge'))return;
- clearTimeout(hoverTimer);hoverTimer=0;hoverPoint=null;hoverEpoch++;
- postcard.removeAttribute('data-mouse-edge');
-}
-function scheduleDesktopHover(delay){
- if(!hoverPoint||hoverTimer||turning||drag||queuedTurns.length)return;
- const epoch=hoverEpoch;
- hoverTimer=setTimeout(()=>{
-  hoverTimer=0;
-  if(epoch!==hoverEpoch||!atDesktopEdge(hoverPoint)){endDesktopHover();return;}
-  if(turning||drag||queuedTurns.length)return;
-  void runTurn(1,turnMs,null,{epoch,token:0,manual:false});
- },delay);
-}
-function aimDesktopHover(e){
- if(e.pointerType!=='mouse'||!e.isPrimary)return;
- if(e.buttons){endDesktopHover();return;}
- const point={x:e.clientX,y:e.clientY};
- if(!atDesktopEdge(point)){endDesktopHover();return;}
- hoverPoint=point;
- postcard.setAttribute('data-mouse-edge','');
- scheduleDesktopHover(hoverDwell);
-}
-postcard.addEventListener('pointerenter',aimDesktopHover);
-postcard.addEventListener('pointermove',aimDesktopHover);
-postcard.addEventListener('pointerleave',endDesktopHover);
-postcard.addEventListener('pointercancel',endDesktopHover);
-postcard.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')endDesktopHover();});
-window.addEventListener('blur',endDesktopHover);
-window.addEventListener('pagehide',endDesktopHover);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)endDesktopHover();});
-hoverDesktop.addEventListener('change',endDesktopHover);
-phoneQuery.addEventListener('change',endDesktopHover);
-
 function renderLayout(){
  syncLetterCue();
  const stacked=bookMode&&(isCalendar()||narrowBook.matches);calGuide.hidden=!(bookMode&&isCalendar()&&!viewPending&&nowYear===birthYear);postcard.toggleAttribute('data-stacked',stacked);
@@ -448,6 +423,102 @@ narrowQuery.addEventListener('change',renderLayout);
 const turnNav=document.createElement('nav');turnNav.className='year-nav';turnNav.lang='zh-Hant';turnNav.setAttribute('aria-label','年份翻頁');turnNav.hidden=true;
 turnNav.innerHTML='<button type="button" class="year-prev">上一年</button><button type="button" class="year-open">翻開年歲</button><button type="button" class="year-next">下一年</button>';room.append(turnNav);
 const yrPrev=turnNav.querySelector('.year-prev'),yrNext=turnNav.querySelector('.year-next'),yrOpen=turnNav.querySelector('.year-open');
+const leafArrow=dir=>'<svg class="year-turn-arrow" viewBox="-12 -11 24 24" aria-hidden="true" focusable="false"><g'+(dir<0?' transform="scale(-1 1)"':'')+'><path d="M-11 5C-9-6-2-8 10-2M4-7 10-2 3 1" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
+yrPrev.innerHTML=leafArrow(-1);yrPrev.setAttribute('aria-label','上一年');
+yrNext.innerHTML=leafArrow(1);yrNext.setAttribute('aria-label','下一頁');
+const mouseEdges=matchMedia('(pointer:fine)'),pageDwell=380,pageSettleGap=110;
+let pageHold=null,blockControlClick=null;
+function canPressPage(){
+ return bookMode&&!viewPending&&!dominoShown&&!document.hidden&&!turnNav.hidden&&!postcard.hidden
+  &&!postcard.hasAttribute('data-hinged')&&Number.isInteger(nowYear);
+}
+function withinPageRange(owner){return owner.dir>0?nowYear<2026:nowYear>birthYear;}
+function mouseEdgeAt(x,y){
+ if(!canPressPage()||isCalendar()||phoneQuery.matches||!mouseEdges.matches)return 0;
+ const b=postcard.getBoundingClientRect(),edge=Math.max(38,Math.min(78,b.width*.13));
+ if(y<b.top||y>=b.bottom||x<b.left||x>=b.right)return 0;
+ return x<=b.left+edge?-1:x>=b.right-edge?1:0;
+}
+function endPageHold(owner=pageHold){
+ if(!owner||pageHold!==owner)return;
+ pageHold=null;clearTimeout(owner.timer);
+ owner.node.removeAttribute(owner.edge?'data-edge-hold':'data-press-repeat');
+ // Before the dwell, the original corner drag still owns pointer capture.
+ if(owner.corner&&!owner.armed&&drag?.id===owner.id)return;
+ if(owner.node.hasPointerCapture(owner.id))owner.node.releasePointerCapture(owner.id);
+}
+function repeatHeldPage(owner,delay){
+ if(pageHold!==owner||owner.timer||!canPressPage())return;
+ owner.timer=setTimeout(()=>{
+  owner.timer=0;
+  if(pageHold!==owner||!canPressPage())return;
+  owner.armed=true;
+  if(!owner.edge)blockControlClick=owner.node;
+  // Claim stationary corner presses only after the dwell; deliberate drags never get stolen.
+  if(owner.corner&&drag?.id===owner.id&&!drag.paint)drag=null;
+  if(!withinPageRange(owner))return;
+  owner.node.setAttribute(owner.edge?'data-edge-hold':'data-press-repeat',owner.dir<0?'prev':'next');
+  if(!turning&&!drag&&!queuedTurns.length)void runTurn(owner.dir,turnMs,null,owner);
+ },delay);
+}
+function beginPageHold(e,node,dir,edge=false,corner=false){
+ if(pageHold||!canPressPage()||!e.isPrimary||e.button!==0)return;
+ const owner={id:e.pointerId,dir,node,edge,corner,from:nowYear,x:e.clientX,y:e.clientY,timer:0,armed:false};
+ pageHold=owner;
+ node.setPointerCapture(owner.id);
+ repeatHeldPage(owner,pageDwell);
+}
+function movePageHold(e,node){
+ const owner=pageHold;
+ if(!owner||owner.id!==e.pointerId||owner.node!==node)return;
+ if(owner.edge){
+  // The existing drag detector starts at 9px. Release before it reads this move.
+  if(Math.hypot(e.clientX-owner.x,e.clientY-owner.y)>=9)endPageHold(owner);
+ }else{
+  const b=node.getBoundingClientRect(),slop=14;
+  if(e.clientX<b.left-slop||e.clientX>b.right+slop||e.clientY<b.top-slop||e.clientY>b.bottom+slop)endPageHold(owner);
+ }
+}
+function releasePageHold(e,node,commit){
+ const owner=pageHold;
+ if(!owner||owner.id!==e.pointerId||owner.node!==node)return;
+ const shortEdge=commit&&owner.edge&&!owner.armed&&!owner.corner&&Math.hypot(e.clientX-owner.x,e.clientY-owner.y)<9
+  &&mouseEdgeAt(e.clientX,e.clientY)===owner.dir;
+ endPageHold(owner);
+ if(shortEdge)turnYear(owner.dir);
+}
+for(const [button,dir] of [[yrPrev,-1],[yrNext,1]]){
+ button.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  if(!pageHold)blockControlClick=null;
+  if(!button.disabled)beginPageHold(e,button,dir);
+ });
+ button.addEventListener('pointermove',e=>movePageHold(e,button));
+ button.addEventListener('pointerup',e=>releasePageHold(e,button,true));
+ for(const ev of ['pointercancel','lostpointercapture'])button.addEventListener(ev,e=>releasePageHold(e,button,false));
+ for(const ev of ['contextmenu','selectstart','dragstart'])button.addEventListener(ev,e=>e.preventDefault());
+ button.addEventListener('blur',()=>{if(pageHold?.node===button)endPageHold();});
+ button.addEventListener('click',e=>{
+  if((e.detail>0||e.pointerType)&&blockControlClick===button){blockControlClick=null;e.preventDefault();return;}
+  turnYear(dir,true);
+ });
+}
+postcard.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='mouse'||!e.isPrimary||e.button!==0)return;
+ const dir=mouseEdgeAt(e.clientX,e.clientY);
+ if(!dir)return;
+ const corner=e.target instanceof Element&&Boolean(e.target.closest('.page-corner'));
+ beginPageHold(e,postcard,dir,true,corner);
+});
+postcard.addEventListener('pointermove',e=>movePageHold(e,postcard));
+postcard.addEventListener('pointerup',e=>releasePageHold(e,postcard,true));
+for(const ev of ['pointercancel','lostpointercapture'])postcard.addEventListener(ev,e=>releasePageHold(e,postcard,false));
+window.addEventListener('blur',()=>endPageHold());
+window.addEventListener('pagehide',()=>endPageHold());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endPageHold();});
+mouseEdges.addEventListener('change',()=>endPageHold());
+phoneQuery.addEventListener('change',()=>endPageHold());
+
 const windUI=document.createElement('div');windUI.className='book-wind';windUI.lang='zh-Hant';windUI.hidden=true;
 windUI.innerHTML='<button type="button" aria-pressed="false">開啟吹氣翻頁</button><span class="book-wind-status" role="status" aria-live="polite"></span><button type="button" class="book-wind-test" hidden>按住模擬吹氣</button>';room.append(windUI);
 const windButton=windUI.querySelector('button'),windMessage=windUI.querySelector('.book-wind-status'),testWind=windUI.querySelector('.book-wind-test');
@@ -482,7 +553,7 @@ function micReady(context){
 function setWindMessage(s){if(windMessage.textContent!==s)windMessage.textContent=s;}
 function syncWind(){
  hbdSound.setQuiet(micMode!=='idle');
- windUI.hidden=!bookMode||viewPending;
+ windUI.hidden=!bookMode||viewPending||nowYear===2026;
  const unavailable=micUnavailable();
  windButton.hidden=Boolean(unavailable);
  windButton.disabled=dominoShown||(micMode==='idle'&&nativeMicPending);
@@ -506,11 +577,11 @@ function windAdvance(t){
  const fresh=freshBookWind(t);
  // Retain acceleration through short dips but never start a page on stale input.
  if(!fresh){if(t-windLastSample>220){burstStart=null;windNotBefore=0;}return;}
- if(!bookMode||viewPending||drag||queuedTurns.length||t<windPauseUntil||dominoShown){burstStart=null;return;}
+ if(!bookMode||viewPending||drag||queuedTurns.length||pageHold||t<windPauseUntil||dominoShown){burstStart=null;return;}
  burstStart??=t;
  if(turning||t<windNotBefore||(!auditHeld&&windLastSample<=windSettledAt))return;
  // No queued turns: after a leaf lands, wait for actual breath evidence newer than the landing.
- if(nowYear===2026){if(t-lastYearLandedAt>260)void launchDomino();return;}
+ if(nowYear===2026)return;
  const duration=windTurnDuration(t-burstStart);
  windNotBefore=t+duration;
  for(let i=1;i<=4;i++)warmPrint(nowYear+i);
@@ -645,7 +716,7 @@ testWind.addEventListener('pointerdown',e=>{
 for(const eventName of ['pointerup','pointercancel','lostpointercapture'])testWind.addEventListener(eventName,stopWindTest);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(micMode!=='idle'||auditHeld))stopBookWind('已關閉麥克風，回來後可重新開啟。');});
 window.addEventListener('pagehide',()=>stopBookWind());
-let dominoShown=false,lastYearLandedAt=0;
+let dominoShown=false;
 function launchDomino(fromDrag=null){
  if(dominoShown||!bookMode||nowYear!==2026)return;
  const box=postcard.getBoundingClientRect(),progress=fromDrag?.progress??0;
@@ -658,16 +729,16 @@ function launchDomino(fromDrag=null){
 }
 function updateBook(){
  flushPhoneLayout();
- if(hoverPoint&&!hoverSpreadReady())endDesktopHover();
  const available=Number.isInteger(birthYear)&&birthYear>=1901&&birthYear<=2026;
  turnNav.hidden=!cardReady||postcard.dataset.view!=='landscape'||!available;
+ if(pageHold&&(!canPressPage()||pageHold.from!==nowYear&&!withinPageRange(pageHold)))endPageHold();
  years.hidden=yearLeft.hidden=bookHinge.hidden=!bookMode;postcard.classList.toggle('reading-years',bookMode);
  yrOpen.hidden=true;
  yrPrev.hidden=yrNext.hidden=!bookMode;
  const projected=(activeTarget??nowYear)+queuedTurns.reduce((n,d)=>n+d,0);
  const last=nowYear===2026&&!turning;
  yrPrev.disabled=!bookMode||projected<=birthYear;yrNext.disabled=!bookMode||(projected>=2026&&!last);
- yrNext.textContent='下一頁';corners[1].setAttribute('aria-label','翻到下一頁');
+ yrNext.setAttribute('aria-label',last?'翻到多米諾':'下一頁');corners[1].setAttribute('aria-label',last?'翻到多米諾':'翻到下一頁');
  corners.forEach((el,i)=>{el.hidden=!bookMode||viewPending||isCalendar()||narrowBook.matches;el.disabled=i===0?yrPrev.disabled:yrNext.disabled;});renderLayout();syncWind();
  if(bookMode){
   warmPrint(nowYear);warmPrint(nowYear+1);warmPrint(nowYear-1);
@@ -1056,38 +1127,32 @@ function animateLeaf(paint,from,to,ms,token,begun=null){
 }
 function finishTurn(target,token){
  if(token!==bookToken)return;
- const flight=hoverFlight?.token===token?hoverFlight:null;
- if(flight)hoverFlight=null;
  if(target!==nowYear){windSettledAt=performance.now();hbdSound.hit('settle');if(micMode==='active')windMark('landed',windSettledAt);}
  resetLeaf();nowYear=target;paintPrint(target);turning=false;activeTarget=null;updateBook();
- if(micMode==='active')primeWindPrint();
- if(nowYear===2026){lastYearLandedAt=performance.now();if(micMode==='active')setWindMessage('已到今年，可以繼續翻一頁。');}
+ if(nowYear===2026){if(micMode!=='idle'||auditHeld)stopBookWind();}
+ else if(micMode==='active')primeWindPrint();
  if(queuedTurns.length){const delta=queuedTurns.shift();void runTurn(delta);return;}
- if(flight&&target===flight.from&&flight.epoch===hoverEpoch){endDesktopHover();return;}
- if(hoverPoint&&atDesktopEdge(hoverPoint))scheduleDesktopHover(flight&&flight.epoch===hoverEpoch?hoverSettleGap:hoverDwell);
+ if(pageHold?.armed&&withinPageRange(pageHold))repeatHeldPage(pageHold,pageSettleGap);
 }
-function turnYear(delta){
+function turnYear(delta,finalClick=false){
  if(!bookMode||viewPending||dominoShown||drag?.paint)return;
- endDesktopHover();
- // A click/arrow during the same forward hover flight confirms that leaf, not a second one.
- if(delta>0&&turning&&hoverFlight?.token===bookToken){hoverFlight.manual=true;return;}
- if(delta>0&&nowYear===2026&&!turning){void launchDomino();return;}
+ endPageHold();
+ if(delta>0&&nowYear===2026&&!turning){if(finalClick)void launchDomino();return;}
  manualWindPause();
  const projected=(activeTarget??nowYear)+queuedTurns.reduce((n,d)=>n+d,0);
  if(projected+delta<birthYear||projected+delta>2026)return;
  if(turning){if(queuedTurns.length<2){queuedTurns.push(delta);updateBook();}return;}
  void runTurn(delta);
 }
-async function runTurn(delta,pageDuration=turnMs,windOrigin=null,hoverOrigin=null){
+async function runTurn(delta,pageDuration=turnMs,windOrigin=null,holdOrigin=null){
  const old=nowYear,target=old+delta;
  if(!bookMode||target<birthYear||target>2026)return;
  const token=++bookToken;turning=true;activeTarget=target;
- if(hoverOrigin){hoverOrigin.token=token;hoverOrigin.from=old;hoverFlight=hoverOrigin;}
  updateBook();
  if(windOrigin)windMark('print-check');
- if(!(await readyPrint(target))){if(token===bookToken){queuedTurns=[];stopBookWind('插畫未載入，可點下一頁重試。');finishTurn(old,token);}return;}
+ if(!(await readyPrint(target))){if(token===bookToken){if(pageHold===holdOrigin&&holdOrigin)endPageHold();queuedTurns=[];stopBookWind('插畫未載入，可點下一頁重試。');finishTurn(old,token);}return;}
  if(token!==bookToken||!bookMode)return;
- if(hoverOrigin&&!hoverOrigin.manual&&(hoverOrigin.epoch!==hoverEpoch||!atDesktopEdge(hoverPoint))){finishTurn(old,token);return;}
+ if(holdOrigin&&(holdOrigin!==pageHold||!canPressPage())){finishTurn(old,token);return;}
  // A cold decode may finish after the person stopped blowing. No new leaf should lift then.
  if(windOrigin&&(windOrigin.burst!==burstStart||!freshBookWind(performance.now()))){windMark('expired-before-paint');finishTurn(old,token);return;}
  if(windOrigin){windMark('turn-launch');if(!auditHeld)primeWindPrint(target+1);}
@@ -1106,16 +1171,14 @@ async function runTurn(delta,pageDuration=turnMs,windOrigin=null,hoverOrigin=nul
  }
  finishTurn(target,token);
 }
-yrPrev.addEventListener('click',()=>turnYear(-1));yrNext.addEventListener('click',()=>turnYear(1));
-corners.forEach((el,i)=>el.addEventListener('click',e=>{if(!e.detail||i===1&&turning&&hoverFlight?.token===bookToken)turnYear(i===0?-1:1);}));
+corners.forEach((el,i)=>el.addEventListener('click',e=>{if(!e.detail)turnYear(i===0?-1:1,true);}));
 room.addEventListener('keydown',e=>{const keys=isCalendar()?['ArrowUp','ArrowDown']:['ArrowRight','ArrowLeft'];if(dominoShown||!bookMode||!keys.includes(e.key))return;e.preventDefault();turnYear(e.key===keys[0]?1:-1);});
 postcard.addEventListener('pointerdown',e=>{
  if(!bookMode||viewPending||!e.isPrimary||e.button!==0)return;
  if(dominoShown||turning)return;
  const corner=e.target.closest('.page-corner'),cal=isCalendar(),mobile=!cal&&narrowBook.matches&&e.pointerType==='touch';
- const codaTouch=nowYear===2026&&e.pointerType==='touch'&&Boolean(e.target.closest('.postcard-years'));
- if(!corner&&!mobile&&!cal&&!codaTouch)return;
- drag={id:e.pointerId,x:e.clientX,y:e.clientY,delta:corner?(corner===corners[0]?-1:1):codaTouch&&!mobile&&!cal?1:0,mobile,cal,progress:0};
+ if(!corner&&!mobile&&!cal)return;
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,delta:corner?(corner===corners[0]?-1:1):0,corner:Boolean(corner),mobile,cal,progress:0};
  postcard.setPointerCapture(e.pointerId);
 });
 postcard.addEventListener('pointermove',e=>{
@@ -1125,16 +1188,10 @@ postcard.addEventListener('pointermove',e=>{
  const dx=(g.cal?g.y-e.clientY:g.x-e.clientX)*g.delta,dy=Math.abs(g.cal?g.x-e.clientX:g.y-e.clientY);
  if(!g.paint){
   if(turning||dx<9||dy>dx*1.25)return;
-  const target=nowYear+g.delta,coda=target===2027&&nowYear===2026;
-  if(target<birthYear||target>2026&&!coda)return;
-  if(coda){
-   g.old=nowYear;g.coda=true;g.token=++bookToken;turning=true;activeTarget=nowYear;manualWindPause();
-   g.paint=podium.scrub;
-   podium.open({source:postcard,box:postcard.getBoundingClientRect(),progress:0,phone:g.cal,split:!g.cal&&!narrowBook.matches,held:true});
-  }else{
-   const im=warmPrint(target);if(!im?.complete||!im.naturalWidth)return;
-   g.old=nowYear;g.target=target;g.token=++bookToken;turning=true;activeTarget=target;if(g.cal)manualWindPause();g.paint=g.cal?prepareCalendar(g.delta,g.old,g.target):prepareLeaf(g.delta,g.old,g.target);
-  }
+  const target=nowYear+g.delta;
+  if(target<birthYear||target>2026)return;
+  const im=warmPrint(target);if(!im?.complete||!im.naturalWidth)return;
+  g.old=nowYear;g.target=target;g.token=++bookToken;turning=true;activeTarget=target;if(g.cal)manualWindPause();g.paint=g.cal?prepareCalendar(g.delta,g.old,g.target):prepareLeaf(g.delta,g.old,g.target);
  }
  g.progress=clamp(dx/Math.max(84,g.cal?postcard.clientHeight*.48:years.clientWidth*.72))*.91;g.paint(g.progress);
 });
@@ -1147,10 +1204,6 @@ async function endDrag(e,cancel=false){
  const g=drag;if(!g||g.id!==e.pointerId)return;drag=null;
  if(g.paint){
   const advance=!cancel&&(g.cal?calendarRelease(g,e)===g.delta:g.progress>.23);
-  if(g.coda){
-   if(advance){launchDomino(g);return;}
-   await podium.retract();finishTurn(g.old,g.token);return;
-  }
   if(advance)hbdSound.hit('page',g.delta);
   await animateLeaf(g.paint,g.progress,advance?1:0,advance?Math.max(130,turnMs*(1-g.progress)):180,g.token);
   finishTurn(advance?g.target:g.old,g.token);
@@ -1158,7 +1211,7 @@ async function endDrag(e,cancel=false){
   const dx=g.x-e.clientX,dy=Math.abs(g.y-e.clientY);
   if(g.cal){const delta=calendarRelease(g,e);if(delta)turnYear(delta);}
   else if(g.mobile){if(Math.abs(dx)>32&&Math.abs(dx)>dy*1.2)turnYear(dx>0?1:-1);}
-  else if((Math.abs(dx)<9&&dy<13)||(g.delta===1&&nowYear===2026&&dx>32&&dx>dy*1.2))turnYear(g.delta);
+  else if(Math.abs(dx)<9&&dy<13)turnYear(g.delta,g.corner);
  }
  if(flushPhoneLayout())updateBook();
 }

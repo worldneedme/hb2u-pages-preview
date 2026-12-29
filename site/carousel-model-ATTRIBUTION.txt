@@ -1,3 +1,4 @@
 "Carousel" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
 License: https://creativecommons.org/licenses/by/4.0/
 Adaptation: palette, scale, walnut/brass plinth, separate motion study.
+2D preview fallback: original model rendered into small transparent rotation frames; palette and framing adapted.
