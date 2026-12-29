@@ -224,6 +224,11 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let w=1,h=1,scale=1,touch=false,raf=0,last=0,fractureTime=0,boost=0,lastShade=0;
 let stage='seal',bridgeLanding=null,bridgeStart=0,charge=0,armed=false,releasing=false,sealOpenedAt=0;
 const enter=new URLSearchParams(location.search), carry=enter.get('handoff')==='1',bridgeFrom=carry?.54:0;
+const rawDemoName=new URLSearchParams(location.hash.slice(1)).get('demo-name')||'';
+const safeDemoName=[...rawDemoName.normalize('NFC').replace(/[^\p{Script=Latin}\p{Mark} '’.-]/gu,'').trim().replace(/\s+/g,' ')].slice(0,50).join('');
+const demoEnglishName='Avery';
+const editedEnglishName=/\p{Script=Latin}/u.test(safeDemoName)?safeDemoName:'';
+const birthdayEnglishName=editedEnglishName||demoEnglishName;
 const embedded=enter.get('embedded')==='1'&&window.parent!==window;
 const jumpParam=enter.get('scene');
 const jump=['bridge-review','glass','snow','moon','earth','letter'].includes(jumpParam)?jumpParam:null;
@@ -315,7 +320,7 @@ function drawPortableWhiteout(dt,unfold=1,visibility=1){
 const moonMarks=Array.from({length:28},()=>({x:(random()-.5)*2,y:(random()-.5)*2,r:.018+random()*.075,o:.055+random()*.13}));
 const clamp=(x)=>Math.max(0,Math.min(1,x));const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
 const finale=document.createElement('section');finale.className='letter-finale';finale.hidden=true;
-finale.innerHTML='<div class="letter-envelope" aria-hidden="true"><div class="paper-body"></div><div class="paper-interior"></div><i class="seal-seam" aria-hidden="true"></i><div class="paper-pocket"></div><div class="letter-flap"><span class="paper-face paper-outer"></span><span class="paper-face paper-lining"></span></div></div><button type="button" class="date-seal" aria-label="打開生日紀念封印" aria-expanded="false" disabled><svg aria-hidden="true" viewBox="0 0 100 100"><defs><path id="medal-arc" d="M 15 50 A 35 35 0 0 1 85 50"/></defs><g class="legacy-medal-dots"><circle cx="50.0000" cy="5.0000" r=".6"/><circle cx="58.7791" cy="5.8647" r=".6"/><circle cx="67.2208" cy="8.4254" r=".6"/><circle cx="75.0007" cy="12.5839" r=".6"/><circle cx="81.8198" cy="18.1802" r=".6"/><circle cx="87.4161" cy="24.9993" r=".6"/><circle cx="91.5746" cy="32.7792" r=".6"/><circle cx="94.1353" cy="41.2209" r=".6"/><circle cx="95.0000" cy="50.0000" r=".6"/><circle cx="94.1353" cy="58.7791" r=".6"/><circle cx="91.5746" cy="67.2208" r=".6"/><circle cx="87.4161" cy="75.0007" r=".6"/><circle cx="81.8198" cy="81.8198" r=".6"/><circle cx="75.0007" cy="87.4161" r=".6"/><circle cx="67.2208" cy="91.5746" r=".6"/><circle cx="58.7791" cy="94.1353" r=".6"/><circle cx="50.0000" cy="95.0000" r=".6"/><circle cx="41.2209" cy="94.1353" r=".6"/><circle cx="32.7792" cy="91.5746" r=".6"/><circle cx="24.9993" cy="87.4161" r=".6"/><circle cx="18.1802" cy="81.8198" r=".6"/><circle cx="12.5839" cy="75.0007" r=".6"/><circle cx="8.4254" cy="67.2208" r=".6"/><circle cx="5.8647" cy="58.7791" r=".6"/><circle cx="5.0000" cy="50.0000" r=".6"/><circle cx="5.8647" cy="41.2209" r=".6"/><circle cx="8.4254" cy="32.7792" r=".6"/><circle cx="12.5839" cy="24.9993" r=".6"/><circle cx="18.1802" cy="18.1802" r=".6"/><circle cx="24.9993" cy="12.5839" r=".6"/><circle cx="32.7792" cy="8.4254" r=".6"/><circle cx="41.2209" cy="5.8647" r=".6"/></g><text class="coin-name"><textPath href="#medal-arc" startOffset="50%">XIAOXING · 2000</textPath></text></svg><span class="coin-age">26</span></button>';
+finale.innerHTML='<div class="letter-envelope" aria-hidden="true"><div class="paper-body"></div><div class="paper-interior"></div><i class="seal-seam" aria-hidden="true"></i><div class="paper-pocket"></div><div class="letter-flap"><span class="paper-face paper-outer"></span><span class="paper-face paper-lining"></span></div></div><button type="button" class="date-seal" aria-label="打開生日紀念封印" aria-expanded="false" disabled><svg aria-hidden="true" viewBox="0 0 100 100" class="seal-engraved"><defs><linearGradient id="seal9-silverFace" x1="0" y1="0" x2=".88" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f2f2f2"/><stop offset=".30" stop-color="#dfe1e4"/><stop offset=".56" stop-color="#c5c9cf"/><stop offset=".76" stop-color="#cdd0d4"/><stop offset="1" stop-color="#acb2ba"/></linearGradient><linearGradient id="seal9-silverBevel" x1=".25" y1="0" x2=".65" y2="1"><stop stop-color="#fbfbfa"/><stop offset=".36" stop-color="#d3d6da"/><stop offset=".38" stop-color="#abb2ba"/><stop offset=".77" stop-color="#b7bbc2"/><stop offset="1" stop-color="#7b838d"/></linearGradient><linearGradient id="seal9-millEdge" x1=".55" y1="0" x2=".66" y2="1"><stop stop-color="#e0e1e3"/><stop offset=".57" stop-color="#9198a1"/><stop offset=".81" stop-color="#4a5158"/><stop offset="1" stop-color="#737b85"/></linearGradient><radialGradient id="seal9-silverLight" cx=".26" cy=".14" r=".91"><stop stop-color="#fffdfa" stop-opacity=".4"/><stop offset=".66" stop-color="#e6e7e8" stop-opacity="0"/><stop offset="1" stop-color="#66707b" stop-opacity=".10"/></radialGradient><linearGradient id="seal9-goldBed" x1=".3" y1="0" x2=".62" y2="1"><stop stop-color="#523606"/><stop offset=".18" stop-color="#745016"/><stop offset=".50" stop-color="#aa7933"/><stop offset=".77" stop-color="#76501a"/><stop offset="1" stop-color="#644116"/></linearGradient><linearGradient id="seal9-antiqueStud" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#664619"/><stop offset=".45" stop-color="#9e6e2a"/><stop offset=".74" stop-color="#b28641"/><stop offset="1" stop-color="#664518"/></linearGradient><linearGradient id="seal9-silverCut" x1=".17" y1="0" x2=".75" y2="1"><stop stop-color="#535b63"/><stop offset=".29" stop-color="#737b85"/><stop offset=".62" stop-color="#8c949e"/><stop offset="1" stop-color="#6e7680"/></linearGradient><clipPath id="seal9-faceClip"><circle cx="50" cy="50" r="48.48"/></clipPath><filter id="seal9-engrave" x="-.12" y="-.22" width="1.24" height="1.44" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dx=".38" dy=".42" result="down"/><feComposite in="SourceAlpha" in2="down" operator="out" result="upper"/><feFlood flood-color="#24282b" flood-opacity=".65" result="inkDark"/><feComposite in="inkDark" in2="upper" operator="in" result="darkEtch"/><feOffset in="SourceAlpha" dx="-.22" dy="-.29" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out" result="lower"/><feFlood flood-color="#fff3d4" flood-opacity=".51" result="inkLight"/><feComposite in="inkLight" in2="lower" operator="in" result="lightEtch"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="darkEtch"/><feMergeNode in="lightEtch"/></feMerge></filter><filter id="seal9-engraveSilver" x="-.17" y="-.15" width="1.34" height="1.3" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dx=".45" dy=".55" result="down"/><feComposite in="SourceAlpha" in2="down" operator="out" result="upper"/><feFlood flood-color="#25292e" flood-opacity=".65" result="silverDark"/><feComposite in="silverDark" in2="upper" operator="in" result="darkEtch"/><feOffset in="SourceAlpha" dx="-.34" dy="-.40" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out" result="lower"/><feFlood flood-color="#e4e7eb" flood-opacity=".68" result="silverLight"/><feComposite in="silverLight" in2="lower" operator="in" result="lightEtch"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="darkEtch"/><feMergeNode in="lightEtch"/></feMerge></filter><path id="seal9-birth" d="M 15 50 A 35 35 0 0 1 85 50"/><path id="seal9-recipient" d="M 7.15 50 A 42.85 42.85 0 0 0 92.85 50"/></defs><circle cx="50" cy="50.72" r="49.1" fill="url(#seal9-millEdge)"/><circle cx="50" cy="50" r="49.15" fill="url(#seal9-silverBevel)"/><circle cx="50" cy="50" r="48.39" fill="url(#seal9-silverFace)"/><g clip-path="url(#seal9-faceClip)"><image x="0" y="0" width="100" height="100" href="data:image/webp;base64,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" opacity=".14" style="mix-blend-mode:soft-light"/><circle cx="50" cy="50" r="48.5" fill="url(#seal9-silverLight)"/></g><circle cx="50" cy="50" r="48.51" fill="none" stroke="#ffffff" stroke-opacity=".25" stroke-width=".17"/><g data-seal-rivets fill="url(#seal9-antiqueStud)" filter="url(#seal9-engrave)"><circle cx="50.0000" cy="5.0000" r=".61"/><circle cx="58.7791" cy="5.8647" r=".61"/><circle cx="67.2208" cy="8.4254" r=".61"/><circle cx="75.0007" cy="12.5839" r=".61"/><circle cx="81.8198" cy="18.1802" r=".61"/><circle cx="87.4161" cy="24.9993" r=".61"/><circle cx="91.5746" cy="32.7792" r=".61"/><circle cx="94.1353" cy="41.2209" r=".61"/><circle cx="95.0000" cy="50.0000" r=".61"/><circle cx="94.1353" cy="58.7791" r=".61"/><circle cx="91.5746" cy="67.2208" r=".61"/><circle cx="87.4161" cy="75.0007" r=".61"/><circle cx="81.8198" cy="81.8198" r=".61"/><circle cx="75.0007" cy="87.4161" r=".61"/><circle cx="67.2208" cy="91.5746" r=".61"/><circle cx="58.7791" cy="94.1353" r=".61"/><circle cx="50.0000" cy="95.0000" r=".61"/><circle cx="41.2209" cy="94.1353" r=".61"/><circle cx="32.7792" cy="91.5746" r=".61"/><circle cx="24.9993" cy="87.4161" r=".61"/><circle cx="18.1802" cy="81.8198" r=".61"/><circle cx="12.5839" cy="75.0007" r=".61"/><circle cx="8.4254" cy="67.2208" r=".61"/><circle cx="5.8647" cy="58.7791" r=".61"/><circle cx="5.0000" cy="50.0000" r=".61"/><circle cx="5.8647" cy="41.2209" r=".61"/><circle cx="8.4254" cy="32.7792" r=".61"/><circle cx="12.5839" cy="24.9993" r=".61"/><circle cx="18.1802" cy="18.1802" r=".61"/><circle cx="24.9993" cy="12.5839" r=".61"/><circle cx="32.7792" cy="8.4254" r=".61"/><circle cx="41.2209" cy="5.8647" r=".61"/></g><g fill="url(#seal9-goldBed)" font-family="Arial, &apos;Liberation Sans&apos;, sans-serif" font-weight="400" text-anchor="middle"><text data-seal-part="birth" font-size="7.75" letter-spacing=".58" filter="url(#seal9-engrave)"><textPath href="#seal9-birth" startOffset="50%"></textPath></text><text data-seal-part="name" font-size="7.55" letter-spacing="1.14" filter="url(#seal9-engrave)"><textPath href="#seal9-recipient" startOffset="50%"></textPath></text></g><text data-seal-part="age" x="49.6" y="50" text-anchor="middle" dominant-baseline="central" font-family="Arial, &apos;Liberation Sans&apos;, sans-serif" font-weight="400" font-size="39" letter-spacing=".30" fill="url(#seal9-silverCut)" filter="url(#seal9-engraveSilver)"></text></svg></button>';
 room.append(finale);
 // NASA/JPL-Caltech/Space Science Institute, PIA12570. Existing lunar print,
 // bundled to prevent a missed remote load from drawing a substitute white disc.
@@ -324,6 +329,20 @@ finale.style.setProperty('--moon-print','url("'+moonPrint+'")');
 const moonPreload=new Image();moonPreload.src=moonPrint;
 const postcard=document.createElement('figure');postcard.className='postcard-letter';postcard.lang='zh-Hant';postcard.hidden=true;postcard.setAttribute('aria-label','2026 生日明信片');
 postcard.innerHTML='<div class="postcard-art" aria-hidden="true"><svg viewBox="0 0 240 232" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="postal-dusk" cx=".57" cy=".43" r=".70"><stop stop-color="#26384b"/><stop offset="1" stop-color="#101d2d"/></radialGradient></defs><rect width="240" height="232" fill="url(#postal-dusk)"/><circle cx="132" cy="101" r="35" fill="none" stroke="#bccad0" stroke-opacity=".64" stroke-width=".6"/><path d="M4 190C36 190 39 142 74 146S112 190 162 148s39-42 78-32" fill="none" stroke="#a4b7c3" stroke-opacity=".78" stroke-width=".65"/><path d="M0 202C50 190 52 156 88 161s59 29 104-20 31-35 48-36" fill="none" stroke="#d9c49b" stroke-opacity=".53" stroke-width=".55"/><circle cx="135" cy="171" r="2.1" fill="#f3db9d"/></svg></div><figcaption class="postcard-copy"><span class="postcard-eyebrow">二零二六</span><p>願你走向想去的遠方，<br>回頭也總有一盞燈亮著。</p><span class="postcard-date">2.27</span></figcaption>';
+const letterRecipient=document.createElement('bdi');
+letterRecipient.className='letter-recipient';letterRecipient.lang='en';letterRecipient.dir='ltr';
+letterRecipient.textContent=birthdayEnglishName;
+postcard.querySelector('.postcard-eyebrow').after(letterRecipient);
+if(document.fonts)queueMicrotask(()=>{
+ document.fonts.load('400 100px "Great Vibes"',letterRecipient.textContent).then(()=>{
+  const ink=document.createElement('canvas').getContext('2d');
+  if(!ink)return;
+  ink.font='400 100px "Great Vibes"';
+  const metrics=ink.measureText(letterRecipient.textContent);
+  const ratio=Math.max(metrics.width,metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight)/100+.12;
+  letterRecipient.style.setProperty('--letter-name-run',String(Math.max(1,ratio)));
+ }).catch(()=>{});
+});
 const years=document.createElement('div');years.className='postcard-years';years.hidden=true;
 years.innerHTML='<div class="year-sheet"><div class="zodiac-art"></div><span class="year-kicker" aria-hidden="true"></span><span class="year-number sr-only" aria-live="polite"></span><span class="year-count sr-only"></span></div><div class="turn-shadow" aria-hidden="true"></div><div class="turn-leaf" aria-hidden="true"></div>';
 const yearLeft=document.createElement('div');yearLeft.className='year-left dedication-page';yearLeft.hidden=true;yearLeft.innerHTML='<span class="year-left-label"></span><strong class="year-left-number age-stamp"></strong><span class="year-left-note" hidden></span><span class="year-left-age"></span>';postcard.append(yearLeft,years);
@@ -436,6 +455,18 @@ bookMotionStyle.textContent=`
 .book-wind{position:absolute;z-index:4;top:max(8px,calc(50% - min(63svh,437px,59vw)/2 - 66px));left:50%;translate:-50% 0;display:grid;justify-items:center;gap:1px;color:#dccfb6;text-align:center;white-space:nowrap}
 .book-wind[hidden],.book-wind [hidden]{display:none}
 .room[data-phone-flow] .postcard-letter{container-type:inline-size}
+.room .postcard-letter:not(.reading-years) .letter-recipient{position:absolute;left:10%;right:10%;top:22.1%;text-align:center;color:#85532d;font:400 32px/1 'Great Vibes',Georgia,serif;letter-spacing:0;font-kerning:normal;font-size:min(32px,calc(.76 * var(--card-w) / var(--letter-name-run,1)));white-space:nowrap;overflow:visible;padding-block:.12em;margin-top:-.12em}
+  .room[data-phone-flow] .postcard-letter:not(.reading-years) .letter-recipient{top:17%;font-size:min(clamp(25px,12.2cqw,50px),calc(76cqw / var(--letter-name-run,1)))}
+  .room[data-phone-flow] .postcard-letter[data-letter-full]:not(.reading-years) .letter-recipient{top:39%}
+  @media(prefers-reduced-motion:no-preference){
+   .room[data-phone-flow] .postcard-letter:not(.reading-years) :is(.letter-recipient,.letter-recipient+p){transition:top .76s cubic-bezier(.24,.7,.27,1)}
+  }
+  @supports ((background-clip:text) or (-webkit-background-clip:text)){.letter-recipient{background-image:linear-gradient(168deg,#6d4528 17%,#8d5a2e 39%,#a5764a 53%,#8d5a2e 68%,#704627 88%);background-clip:text;-webkit-background-clip:text;color:transparent}}
+  .room .postcard-letter:not(.reading-years) .letter-recipient+p{position:relative;top:3.1%}
+  .room[data-phone-flow] .postcard-letter:not(.reading-years) .letter-recipient+p{top:6.4%}
+  .room[data-phone-flow] .postcard-letter[data-letter-full]:not(.reading-years) .letter-recipient+p{top:2.7%}
+  @media(max-height:540px){.room .postcard-letter:not(.reading-years) .letter-recipient{top:19%;font-size:min(clamp(21px,5.4svh,30px),calc(.76 * var(--card-w) / var(--letter-name-run,1)))}}
+@media(forced-colors:active){.letter-recipient{background:none;color:CanvasText}}
 .room[data-phone-flow] .postcard-letter:not(.reading-years) .postcard-copy p{font-size:clamp(12px,4.65cqw,27px)}
 .room[data-phone-flow] .postcard-letter[data-letter-full]:not(.reading-years){
  top:50%;width:100%;height:100%;clip-path:none;border-radius:0;
@@ -1376,6 +1407,12 @@ function capturePortraitInk(){
   const b=el.getBoundingClientRect(),c=getComputedStyle(el),node=el.cloneNode(true);
   // Snapshot resolved typography before media queries change. Preserve line breaks, never stretch ink.
   node.removeAttribute('class');Object.assign(node.style,{left:(b.left-r.left)+'px',top:(b.top-r.top)+'px',width:b.width+'px',fontFamily:c.fontFamily,fontSize:c.fontSize,fontWeight:c.fontWeight,lineHeight:c.lineHeight,letterSpacing:c.letterSpacing,whiteSpace:c.whiteSpace,color:c.color,textAlign:c.textAlign});
+  if(el===letterRecipient){
+   // A printed name moves together with the rest of the same sheet.
+   // Preserve the foil fill and the text bounds through the paper bridge.
+   Object.assign(node.style,{backgroundImage:c.backgroundImage,backgroundClip:c.backgroundClip,color:c.color,paddingBlock:c.paddingBlock,boxSizing:'border-box'});
+   node.style.setProperty('-webkit-background-clip',c.backgroundClip);
+  }
   return node;
  });
  portraitInk={width:r.width,height:r.height,nodes};
@@ -1553,8 +1590,37 @@ landscapeView.addEventListener('change',e=>{
 });
 const seal=finale.querySelector('.date-seal');
 const recipient='demo';
-let recipientName='小星';
-birthYear=2000;zodiacBirthDate='2000-02-27';
+// This preview has no recipient input. Keep the existing demo name and birthday scoped here.
+const demoSealProfile={name:'小星',birthYear:2000,birthDate:'2000-02-27'};
+let recipientName=demoSealProfile.name;
+birthYear=demoSealProfile.birthYear;zodiacBirthDate=demoSealProfile.birthDate;
+function sealDateLabel(year,dob){
+ const parts=String(dob??'').match(/^(\d{4})(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?)?$/);
+ const yy=Number.isInteger(year)?String(year):parts?.[1];
+ if(!yy||!/^\d{4}$/.test(yy))return '';
+ if(parts?.[1]!==yy||!parts[2])return yy;
+ const mm=parts[2], dd=parts[3];
+ if(!dd)return yy+' · '+mm;
+ const date=new Date(Date.UTC(Number(yy),Number(mm)-1,Number(dd)));
+ return date.getUTCFullYear()===Number(yy)&&date.getUTCMonth()===Number(mm)-1&&date.getUTCDate()===Number(dd)?[yy,mm,dd].join(' · '):yy;
+}
+const sealNameLine=seal.querySelector('[data-seal-part="name"]');
+seal.querySelector('[data-seal-part="birth"] textPath').textContent=sealDateLabel(birthYear,zodiacBirthDate);
+sealNameLine.querySelector('textPath').textContent=(typeof birthdayEnglishName==='string'?birthdayEnglishName:'Avery').toUpperCase();
+seal.querySelector('[data-seal-part="age"]').textContent=Number.isInteger(birthYear)&&birthYear>=1901&&birthYear<=2026?String(2026-birthYear):'';
+let fittedSealName=null;
+function fitEngravedSeal(){
+ const name=sealNameLine.textContent;
+ if(name===fittedSealName)return;
+ sealNameLine.removeAttribute('textLength');
+ const width=sealNameLine.getComputedTextLength();
+ if(name&&!width)return;
+ if(width>91){
+  sealNameLine.setAttribute('textLength','91');
+  sealNameLine.setAttribute('lengthAdjust','spacingAndGlyphs');
+ }
+ fittedSealName=name;
+}
 function positionLetter(p,metal,visibility=1){
  const {r,y}=worldPose(p);
  finale.style.setProperty('--seal-y',y+'px');
@@ -1667,7 +1733,7 @@ function setStage(s){if(s===stage)return;stage=s;room.dataset.journey=s;snowHold
  if(s!=='snow')hbdSound.stopWind();
  const fx={dust:'fracture',moon:'moon','closed-letter':'metal','open-letter':'unseal'}[s];if(fx)hbdSound.hit(fx);
   caption.textContent={dust:'镜面化作粉末',snow:'继续按住，穿过雪流',moon:'', 'closed-letter':'點開封印', 'open-letter':'',seal:'按住中央鏡面三秒',bridge:''}[s]||'';
-  finale.hidden=!['moon','closed-letter','open-letter'].includes(s);seal.disabled=s!=='closed-letter';if(s==='moon')positionLetter(0,0,0);if(s==='closed-letter')positionLetter(1,1);meter.hidden=s!=='seal'&&s!=='snow';if(s==='snow')meter.value=charge;replay.style.display=/letter$/.test(s)?'block':'none';
+  finale.hidden=!['moon','closed-letter','open-letter'].includes(s);seal.disabled=s!=='closed-letter';if(s==='closed-letter')fitEngravedSeal();if(s==='moon')positionLetter(0,0,0);if(s==='closed-letter')positionLetter(1,1);meter.hidden=s!=='seal'&&s!=='snow';if(s==='snow')meter.value=charge;replay.style.display=/letter$/.test(s)?'block':'none';
 }
 let letterBackdropDirty=true;
 addEventListener('resize',()=>{letterBackdropDirty=true;});
@@ -1947,9 +2013,7 @@ function createDominoFinale(host,hbdSound,onExit){
 const impactClock=makeDominoContactClock(7,id=>hbdSound.hit('tile',id));
 
 const canvas=layer.querySelector('canvas'), g=canvas.getContext('2d'), hint=layer.querySelector('.hint'), action=byId('action'), reset=byId('reset'), reduce=matchMedia('(prefers-reduced-motion: reduce)');let w,h,dpr,view='mobile',phase='page',start=0,drag=0,gesture=null,hit=null,frame=0,launch=0;
- const rawDemoName=new URLSearchParams(location.hash.slice(1)).get('demo-name')||'';
- const safeDemoName=[...rawDemoName.normalize('NFC').replace(/[^\p{Script=Latin}\p{Mark} '’.-]/gu,'').trim().replace(/\s+/g,' ')].slice(0,50).join('');
- const greetingName=safeDemoName||'AVERY';
+ const greetingName=editedEnglishName?birthdayEnglishName:birthdayEnglishName.toUpperCase();
  const mosaicFontCSS=document.createElement('style');
  mosaicFontCSS.textContent='@font-face{font-family:"Playfair Display";font-weight:500;src:url(./playfair.woff2) format("woff2")}@font-face{font-family:"Great Vibes";font-weight:400;src:url(./great-vibes.woff2) format("woff2")}';
  document.head.append(mosaicFontCSS);
