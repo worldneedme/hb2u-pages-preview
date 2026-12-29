@@ -24,20 +24,26 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          ref: ${{ github.sha }}
       - name: Stage only the approved static preview
         shell: bash
         run: |
           python3 - <<'PY'
-          import os, pathlib, re, shutil
+          import os, pathlib, re, shutil, subprocess
           assert os.environ['GITHUB_REPOSITORY'] == 'worldneedme/hb2u-pages-preview'
           assert os.environ['GITHUB_REF'] == 'refs/heads/main'
           repo_id = os.environ['GITHUB_REPOSITORY_ID']
-          assert re.fullmatch(r'[0-9]{1,20}', repo_id)
+          assert repo_id == '1516674360', 'Wrong preview repository ID'
+          sha = os.environ['GITHUB_SHA']
+          assert re.fullmatch(r'[0-9a-f]{40}', sha)
+          assert subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == sha, 'Checkout SHA mismatch'
           site = pathlib.Path('site')
           assert site.is_dir() and not site.is_symlink(), 'Expected real site/ directory'
           approved = set('''index.html full.html carousel-preview.html robots.txt
           glass-journey.js bridge-canvas.js gymnase-whiteout.js spring-finale.js
           motion-sprite.webp spring-spread.webp assets/mimas-cassini.jpg
+          great-vibes.woff2 playfair.woff2 domino-fonts-OFL.txt
+          carousel-vinish.js carousel-musicbox.glb carousel-cutout.webp carousel-model-ATTRIBUTION.txt carousel-three-LICENSE.txt
           review-three/three.core.min.js review-three/three.module.min.js
           zodiac-prints/HB2U-Traditional-Kai.woff zodiac-prints/WenKaiTC-OFL.txt'''.split())
           approved.update(f'zodiac-prints/{animal}.webp' for animal in
@@ -168,7 +174,7 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import os, pathlib, secrets, time, urllib.request
+          import collections, os, pathlib, re, secrets, time, urllib.error, urllib.parse, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
                   return None
@@ -177,34 +183,65 @@ jobs:
           base = 'https://' + os.environ['HB2U_PAGES_PROJECT'] + '.pages.dev/'
           html_paths = {'index.html': '', 'full.html': 'full', 'carousel-preview.html': 'carousel-preview'}
           expected = [(p.relative_to(stage).as_posix(), p.read_bytes()) for p in sorted(stage.rglob('*')) if p.is_file()]
+          expected.sort(key=lambda asset: asset[0] != 'index.html')
+
+          def edge_status(headers):
+              if not headers:
+                  return ''
+              return ''.join(' '+k+'='+v for k,v,pat in [
+                  ('cf-ray', (headers.get('CF-Ray') or '').strip(), r'[0-9a-fA-F]{8,32}-[A-Z]{3}'),
+                  ('cf-cache', (headers.get('CF-Cache-Status') or '').strip(), r'[A-Z_]{1,24}') ] if re.fullmatch(pat,v))
+
           def check_round():
-              nonce = secrets.token_hex(8)
+              nonce, errors, count = secrets.token_hex(8), [], 0
+              deadline = time.monotonic() + 52
               for name, data in expected:
-                  url = base + html_paths.get(name, name) + '?verify=' + nonce
+                  remaining = deadline - time.monotonic()
+                  if remaining < 1:
+                      break
+                  count += 1
+                  url = base + urllib.parse.quote(html_paths.get(name, name), safe='/') + '?verify=' + nonce
                   req = urllib.request.Request(url, headers={'Cache-Control': 'no-cache', 'Accept-Encoding': 'identity'})
                   try:
-                      with client.open(req, timeout=15) as response:
+                      with client.open(req, timeout=min(7, remaining)) as response:
+                          headers = response.headers
+                          if (headers.get('CF-Mitigated') or '').lower().strip() == 'challenge':
+                              raise SystemExit('Cloudflare challenged the anonymous client; no verified preview link')
                           if response.status != 200 or response.geturl() != url:
-                              raise ValueError('unexpected HTTP result')
-                          if name.endswith('.html') and response.headers.get_content_type() != 'text/html':
-                              raise ValueError('not HTML')
-                          if response.read(len(data) + 1) != data:
-                              raise ValueError('deployed bytes differ')
-                  except Exception as exc:
-                      print(f'Anonymous check failed for {name}: {getattr(exc, "code", type(exc).__name__)}')
-                      return False
-              return True
-          consecutive = failures = 0
-          while consecutive < 3:
-              if check_round():
-                  consecutive += 1
-                  print(f'Anonymous full-bundle smoke check {consecutive}/3 passed')
+                              errors.append((name, f'unexpected-http-{response.status}', edge_status(headers)))
+                          elif name.endswith('.html') and headers.get_content_type() != 'text/html':
+                              errors.append((name, 'http-200-not-html', edge_status(headers)))
+                          elif response.read(len(data) + 1) != data:
+                              errors.append((name, 'http-200-byte-mismatch', edge_status(headers)))
+                  except urllib.error.HTTPError as exc:
+                      try:
+                          if exc.headers and (exc.headers.get('CF-Mitigated') or '').lower().strip() == 'challenge':
+                              raise SystemExit('Cloudflare challenged the anonymous client; no verified preview link')
+                          if exc.code == 429:
+                              raise SystemExit('Anonymous endpoint rate-limited the check; no verified preview link')
+                          errors.append((name, f'http-{exc.code}', edge_status(exc.headers)))
+                      finally:
+                          exc.close()
+                  except OSError as exc:
+                      errors.append((name, f'network-{type(exc).__name__}', ''))
+              return errors, count
+          good = failures = 0
+          while good < 3:
+              errors, count = check_round()
+              if not errors and count == len(expected):
+                  good += 1
+                  print(f'Anonymous full-bundle smoke check {good}/3 passed ({count} exact files)')
               else:
-                  consecutive = 0
                   failures += 1
+                  good = 0
+                  root = next((reason for name, reason, _ in errors if name == 'index.html'), 'ok' if count else 'not checked')
+                  kinds = ', '.join(f'{status}={n}' for status,n in sorted(collections.Counter(reason for _,reason,_ in errors).items())) or 'none'
+                  print(f'Anonymous root={root}; failed={len(errors)}/{count}; not checked={len(expected)-count}; failures={kinds}')
+                  for name, reason, edge in errors[:12]:
+                      print(f'  {"/" if name == "index.html" else name}: {reason}{edge}')
                   if failures == 3:
                       raise SystemExit('Three smoke failures; no verified preview link')
-              if consecutive < 3:
+              if good < 3:
                   time.sleep(8)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               print('### Verified independent preview', base, '', 'Commit: `' + os.environ['GITHUB_SHA'] + '`',
