@@ -3940,8 +3940,17 @@ function _paperWarmCanopy(turn) {
  return true;
 }
 // Physical rigid rise through the centered aperture while the floor stays at Y=0.
+const _modelScale=1.115;
 const _liftProgress=pose=>Ja((pose-.09)/.91);
-const _wellOpening=pose=>Ja((pose-.20)/.26)*(1-Ja((pose-.91)/.09));
+function _pressSection(pose){
+ // Radius of the portion coming through the floor: tip, canopy, then base.
+ const depth=1.11*(1-_liftProgress(pose));
+ const cone=$a((.93-depth)/.31),base=$a((.57-depth)/.45);
+ return (.035+.61*cone+.126*base)*_modelScale;
+}
+function _wellOpening(pose){
+ return (_pressSection(pose)/(.772*_modelScale))*Ja((pose-.245)/.075)*(1-Ja((pose-.91)/.09));
+}
 let ze=($,Ne,planeY)=>{
  const t=Ja($),q=Ja(($-.66)/.34),ang=Ei(Math.PI*.49999,Math.atan2(1.45,Math.hypot(2.4,3.1)),t)+(n?(Ne-.56)*.11*q:0);
  const az=.18*t,focus=.5,r=Ei(6,Math.hypot(2.4,3.1,1.45),t);
@@ -3960,6 +3969,45 @@ let ze=($,Ne,planeY)=>{
  V.left=-W*F;V.right=(_-W)*F;V.top=J*F;V.bottom=-(m-J)*F;
  V.updateProjectionMatrix();V.updateMatrixWorld();
 },Ke=()=>{let $=i.getBoundingClientRect();_=Math.max(1,$.width),m=Math.max(1,$.height),M&&(M.setPixelRatio(Math.min(devicePixelRatio||1,1.75,Math.sqrt(116e4/(_*m)))),M.setSize(_,m,!1))};Ke();let tt=new ResizeObserver(Ke);tt.observe(i);let qe=new Qi(c);qe.colorSpace=ut,qe.anisotropy=2;let q=new pt(new Kn(p,g),new Ut({map:qe,transparent:!0,toneMapped:!1,depthWrite:!0}));q.rotation.x=-Math.PI*.5,k.add(q);
+ const hingeCuts={active:{value:0},a:{value:new Float32Array(4)},b:{value:new Float32Array(4)}};
+ const lifted=(Array.isArray(e.liftFaces)?e.liftFaces:[]).slice(0,2).filter(o=>
+  [o?.u0,o?.v0,o?.u1,o?.v1].every(x=>Number.isFinite(x)&&x>=0&&x<=1)&&o.u0<o.u1&&o.v0<o.v1
+ ).map((o,j)=>{
+  const w=(o.u1-o.u0)*p,h=(o.v1-o.v0)*g,cx=((o.u0+o.u1)/2-.5)*p,cz=-( (o.v0+o.v1)/2-.5)*g;
+  const geo=new Kn(w,h),uv=geo.getAttribute('uv');
+  for(let k=0;k<uv.count;k++)uv.setXY(k,Ei(o.u0,o.u1,uv.getX(k)),Ei(o.v0,o.v1,uv.getY(k)));
+  const tile=new pt(geo,new Ut({map:qe,transparent:!0,toneMapped:!1,depthWrite:!0}));
+  tile.frustumCulled=false;tile.visible=false;
+  const bed=new pt(new Kn(w,h),new Ut({color:0xc9b896,toneMapped:!1}));bed.rotation.x=-Math.PI/2;bed.position.set(cx,-.029,cz);bed.visible=false;
+  k.add(bed,tile);
+  (j===0?hingeCuts.a:hingeCuts.b).value.set([o.u0,o.v0,o.u1,o.v1]);
+  return {o,w,h,cx,cz,tile,bed,j,face:null};
+ });
+ if(lifted.length===2){
+  q.material.onBeforeCompile=s=>{
+   s.uniforms.hbdCutActive=hingeCuts.active;s.uniforms.hbdCutA=hingeCuts.a;s.uniforms.hbdCutB=hingeCuts.b;
+   s.fragmentShader=`uniform float hbdCutActive;uniform vec4 hbdCutA;uniform vec4 hbdCutB;
+`+s.fragmentShader;
+   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+if(hbdCutActive>.5){vec2 hbdUV=vMapUv;if((all(greaterThanEqual(hbdUV,hbdCutA.xy))&&all(lessThanEqual(hbdUV,hbdCutA.zw)))||(all(greaterThanEqual(hbdUV,hbdCutB.xy))&&all(lessThanEqual(hbdUV,hbdCutB.zw))))discard;}`);
+  };
+ }
+ const contactEdge=lifted.length===2?lifted.reduce((sum,c)=>sum+Math.max(0,Math.abs(c.cx)-c.w*.5),0)/2:Infinity;
+ function setTileHinges(pose){
+  // Pressure is reversible and has no independent timer. Begin by barely
+  // bowing the lip as the body nears the rim; the seated plinth holds it open.
+  const lean=Ja((_pressSection(pose)-(contactEdge-.088))/.147),active=lifted.length===2&&lean>.0001;
+  hingeCuts.active.value=active?1:0;
+  for(const c of lifted){
+   const dir=c.j===0?-1:1,angle=-dir*.33*lean,offset=-dir*c.w/2;
+   c.rz=angle;c.x=c.cx+dir*c.w/2+offset*Math.cos(angle)+dir*.046*lean;
+   c.y=offset*Math.sin(angle)+.004*lean;
+   c.tile.position.set(c.x,c.y,c.cz);c.tile.rotation.set(-Math.PI/2,0,angle,'ZYX');
+   c.tile.visible=c.bed.visible=active;
+  }
+  return active;
+ }
+
  // The surrounding square texture never moves or reflows. The well cut is
  // close to the actual plinth diameter, not a disruptive rectangular hole.
  const angles=Array.from({length:56},(_,k)=>k*Math.PI/28);
@@ -3980,7 +4028,7 @@ let ze=($,Ne,planeY)=>{
  const wm=new Qi(disk);wm.colorSpace=ut;
  const well=new pt(wellGeo,new Ut({map:wm,toneMapped:!1}));
  well.rotation.x=-Math.PI/2;well.position.y=-.058;well.frustumCulled=false;k.add(well);
- const maxX=.772,maxY=.772;
+ const maxX=.772*_modelScale,maxY=maxX;
  function setPlateHole(ax,ay){
   if(ax===setPlateHole.x)return;
   setPlateHole.x=ax;
@@ -3996,11 +4044,12 @@ let ze=($,Ne,planeY)=>{
   ringXYZ.needsUpdate=ringUV.needsUpdate=wellXYZ.needsUpdate=wellUV.needsUpdate=true;
   well.visible=ax>.01;
  }
- let K=document.createElement("canvas");K.width=K.height=64;let de=K.getContext("2d"),Ae=de.createRadialGradient(32,32,3,32,32,31);Ae.addColorStop(0,"rgba(45,30,15,.27)"),Ae.addColorStop(.4,"rgba(56,39,23,.19)"),Ae.addColorStop(1,"rgba(56,39,23,0)"),de.fillStyle=Ae,de.fillRect(0,0,64,64);let ve=new Qi(K);ve.colorSpace=ut;let ke=new pt(new Kn(1.9,1.9),new Ut({map:ve,transparent:!0,depthWrite:!1,opacity:0,toneMapped:!1}));ke.rotation.x=-Math.PI*.5,ke.position.y=.006,k.add(ke),ee.add(new qs(16773339,9861471,2.1));for(let[$,Ne,ie]of[[16772051,2.25,[1.8,3.2,2.4]],[14477311,.72,[-2,1.4,1.1]],[16771017,1.95,[-.8,2.7,-2.5]]]){let xe=new mi($,Ne);xe.position.set(...ie),ee.add(xe)}async function mt(){if(N||me.bo)return;if(!await ue()||N)throw new Error("carousel fallback missing");if(me.bo)return;let $=document.createElement("canvas");$.width=c.width,$.height=c.height,$.getContext("2d").drawImage(c,0,0),Object.assign($.style,{position:"absolute",left:"0",top:"0",width:l.w+"px",height:l.h+"px",transformOrigin:"0 0",pointerEvents:"none"}),Object.assign(re.style,{position:"absolute",objectFit:"contain",pointerEvents:"none",opacity:"0"});const well2d=document.createElement('div');Object.assign(well2d.style,{position:'absolute',left:'0',top:'0',width:l.w+'px',height:l.h+'px',transformOrigin:'0 0',pointerEvents:'none'});i.append(well2d,$,re);me.flat=well2d;me.bo=$,me.im=re,_prepareFallbackRotor(),M&&(M.domElement.remove(),M.dispose(),M=null),i.dataset.modelRenderer="2d"}let A=($,Ne,ie)=>{let xe=new L($,Ne,ie).project(V);return[(xe.x+1)*_*.5,(1-xe.y)*m*.5]},Qe=($,Ne,ie)=>{
- const planeY=0,rise=-1.11*(1-_liftProgress($)),open=_wellOpening($);
+ let K=document.createElement("canvas");K.width=K.height=64;let de=K.getContext("2d"),Ae=de.createRadialGradient(32,32,3,32,32,31);Ae.addColorStop(0,"rgba(45,30,15,.27)"),Ae.addColorStop(.4,"rgba(56,39,23,.19)"),Ae.addColorStop(1,"rgba(56,39,23,0)"),de.fillStyle=Ae,de.fillRect(0,0,64,64);let ve=new Qi(K);ve.colorSpace=ut;let ke=new pt(new Kn(1.9*_modelScale,1.9*_modelScale),new Ut({map:ve,transparent:!0,depthWrite:!1,opacity:0,toneMapped:!1}));ke.rotation.x=-Math.PI*.5,ke.position.y=.006,k.add(ke),ee.add(new qs(16773339,9861471,2.1));for(let[$,Ne,ie]of[[16772051,2.25,[1.8,3.2,2.4]],[14477311,.72,[-2,1.4,1.1]],[16771017,1.95,[-.8,2.7,-2.5]]]){let xe=new mi($,Ne);xe.position.set(...ie),ee.add(xe)}async function mt(){if(N||me.bo)return;if(!await ue()||N)throw new Error("carousel fallback missing");if(me.bo)return;let $=document.createElement("canvas");$.width=c.width,$.height=c.height,$.getContext("2d").drawImage(c,0,0),Object.assign($.style,{position:"absolute",left:"0",top:"0",width:l.w+"px",height:l.h+"px",transformOrigin:"0 0",pointerEvents:"none"}),Object.assign(re.style,{position:"absolute",objectFit:"contain",pointerEvents:"none",opacity:"0"});const well2d=document.createElement('div');Object.assign(well2d.style,{position:'absolute',left:'0',top:'0',width:l.w+'px',height:l.h+'px',transformOrigin:'0 0',pointerEvents:'none'});i.append(well2d,$,re);me.flat=well2d;me.bo=$,me.im=re,_prepareFallbackRotor(),M&&(M.domElement.remove(),M.dispose(),M=null),i.dataset.modelRenderer="2d"}let A=($,Ne,ie)=>{let xe=new L($,Ne,ie).project(V);return[(xe.x+1)*_*.5,(1-xe.y)*m*.5]},Qe=($,Ne,ie)=>{
+ const planeY=0,rise=-1.11*_modelScale*(1-_liftProgress($)),open=_wellOpening($);
  ze($,ie,planeY);q.position.y=planeY;
  setPlateHole(maxX*open,maxY*open);
- if(R){R.position.y=rise;R.visible=$>.19;}
+ const tilesInMotion=setTileHinges($);
+ if(R){R.scale.setScalar(_modelScale);R.position.y=rise;R.visible=$>.19;}
  if(E)E.rotation.y=ir.degToRad(-20)+Ne;
  ke.material.opacity=Ja(($-.64)/.36)*.54;
  if(M&&!X)M.render(ee,V);
@@ -4009,6 +4058,33 @@ let ze=($,Ne,planeY)=>{
  if(me.bo){
   const t=u_(bounds,l.w,l.h);if(t)me.bo.style.transform=t;
   const radius=l.w/p*maxX*open;
+  const floorInk=me.bo.getContext('2d');
+  for(const L of lifted){
+   if(L.painting!==tilesInMotion){
+    const uv=L.o,sx=Math.round(uv.u0*c.width),sy=Math.round((1-uv.v1)*c.height);
+    const sw=Math.round(uv.u1*c.width)-sx,sh=Math.round((1-uv.v0)*c.height)-sy;
+    floorInk.clearRect(sx,sy,sw,sh);
+    if(tilesInMotion){
+     floorInk.fillStyle='#c9b896';floorInk.fillRect(sx,sy,sw,sh);
+     if(!L.face){
+      const face=L.face=document.createElement('canvas');face.width=sw;face.height=sh;
+      face.setAttribute('aria-hidden','true');
+      face.getContext('2d').drawImage(c,sx,sy,sw,sh,0,0,sw,sh);
+      Object.assign(face.style,{position:'absolute',left:0,top:0,width:L.w/p*l.w+'px',height:L.h/g*l.h+'px',transformOrigin:'0 0',pointerEvents:'none'});
+      i.insertBefore(face,me.im);
+     }
+    }else floorInk.drawImage(c,sx,sy,sw,sh,sx,sy,sw,sh);
+    L.painting=tilesInMotion;
+   }
+   if(!L.face)continue;
+   L.face.style.visibility=tilesInMotion?'visible':'hidden';
+   if(tilesInMotion){
+    const world=(dx,dz)=>A(L.x+dx*Math.cos(L.rz),L.y+dx*Math.sin(L.rz),L.cz+dz);
+    const corners=[world(-L.w/2,-L.h/2),world(L.w/2,-L.h/2),world(L.w/2,L.h/2),world(-L.w/2,L.h/2)];
+    const pose=u_(corners,L.w/p*l.w,L.h/g*l.h);
+    if(pose)L.face.style.transform=pose;
+   }
+  }
   const mask=radius>.10?'radial-gradient(circle at center, transparent '+Math.max(0,radius-.35).toFixed(2)+'px, #000 '+(radius+.35).toFixed(2)+'px)':'none';
   me.bo.style.maskImage=mask;me.bo.style.webkitMaskImage=mask;
   if(me.flat){
@@ -4018,8 +4094,8 @@ let ze=($,Ne,planeY)=>{
   }
   // Same 864:726 poster slot / aspect as the standing proof, so an optional
   // exact-model frame sequence can reuse its transform and clipping.
-  const center=A(0,.548+rise,0),d=Math.abs(A(.92,.548,0)[0]-A(-.92,.548,0)[0]),size=Math.min(_*.89,d*1.07),
-   visible=$a((1.05+rise)/1.05),posterAspect=726/864,edge=(.5+.5*posterAspect-posterAspect*visible)*100;
+  const center=A(0,.548*_modelScale+rise,0),d=Math.abs(A(.92*_modelScale,.548*_modelScale,0)[0]-A(-.92*_modelScale,.548*_modelScale,0)[0]),size=Math.min(_*.89,d*1.07),
+   visible=$a((1.05*_modelScale+rise)/(1.05*_modelScale)),posterAspect=726/864,edge=(.5+.5*posterAspect-posterAspect*visible)*100;
   Object.assign(me.im.style,{left:center[0]-size*.5+"px",top:center[1]-size*.50+"px",width:size+"px",height:size+"px",opacity:visible>.009?'1':'0',clipPath:visible>=.995?'none':'inset(0 0 '+edge.toFixed(2)+'% 0)'});
   _paintFallbackRotor(Ne,me.im.style.opacity==='0'?0:1);
  }i.dataset.modelStage=$<=.001?"board":$>=.999?"carousel":$>=.34?"musicbox-rises":"board-floor",i.dataset.modelPitch=ie.toFixed(3),i.dataset.modelPose=$.toFixed(3)},Le=$=>{
@@ -4036,16 +4112,18 @@ let ze=($,Ne,planeY)=>{
  // Start the physical rotor once the plaque has revealed the roof, even
  // when a sensor lift is held halfway. Use real elapsed time for the rotor
  // only: keep the camera's established animation/damping unchanged.
- const rotorVisible=Boolean(E&&M&&!X&&_cyclePose>=.29);
- const fallbackVisible=Boolean(me.im&&_fallbackRotorAtlas?.naturalWidth&&_cyclePose>=.29);
- if((rotorVisible||fallbackVisible)&&!t.matches)_cycleSpin=(_cycleSpin+Math.min(250,elapsed)*(Math.PI/15)/1000)%(Math.PI*2);
+ const canopyVisible=_cyclePose>=.29;
+ const rotorVisible=Boolean(E&&M&&!X&&canopyVisible);
+ const fallbackVisible=Boolean(me.im&&canopyVisible);
+ const fallbackRotating=fallbackVisible&&Boolean(_fallbackRotorAtlas?.naturalWidth);
+ if((rotorVisible||fallbackRotating)&&!t.matches)_cycleSpin=(_cycleSpin+Math.min(250,elapsed)*(Math.PI/15)/1000)%(Math.PI*2);
  y+=(S-y)*(1-Math.exp(-dt/165));
  Qe(_cyclePose,t.matches?Math.PI/9:_cycleSpin,y);
  // The same captured name board is returned at rest. If the viewport rotated,
  // leave the responsive projected texture in place rather than stretching it.
  if(_cyclePose<=.001&&Math.abs(_/m-h/u)<.025){if(!a.isConnected)i.append(a);}
  else if(a.isConnected)a.remove();
- if(!I&&(rotorVisible||_cyclePose>=.57)){I=!0;r?.();}
+ if(!I&&(rotorVisible||fallbackVisible)){I=!0;r?.();}
  f=!0;
  if(!t.matches||Math.abs(_cyclePose-target)>.001)T=requestAnimationFrame(Le);
 },we=()=>{z=null,!document.hidden&&w&&!N&&!T&&(T=requestAnimationFrame(Le))};document.addEventListener("visibilitychange",we);try{let $=document.createElement("canvas"),Ne=$.getContext("webgl2",{alpha:!0,antialias:!0,powerPreference:"low-power"});if(!Ne){dropCarouselWarm({onlySpeculative:true});throw new Error("no WebGL2");}if(M=new Za({canvas:$,context:Ne,alpha:!0,antialias:!0}),M.setClearColor(0,0),M.outputColorSpace=ut,M.toneMapping=ra,M.toneMappingExposure=1.08,Ke(),wl($),i.insertBefore($,a),$.addEventListener("webglcontextlost",ie=>{ie.preventDefault(),X=!0,mt().catch(()=>{})}),R=(await loadCarouselModel(b=>new Rg().parseAsync(b,"./"))).scene,E=R.getObjectByName("Carousel_Turntable"),!E)throw new Error("carousel turntable missing");if(X)throw new Error("rendering context was lost");if(!_paperWarmCanopy(E))throw new Error("unrecognized carousel canopy");i.dataset.canopyMaterial="warm-gold";R.rotation.y=.18-Math.atan2(2.4,3.1),k.add(R),i.dataset.modelRenderer="webgl",i.dataset.hasTurntable="true"}catch{await mt()}return Qe(0,0,y),{start(){w||N||(w=!0,T=requestAnimationFrame(Le))},setPitch(value){
