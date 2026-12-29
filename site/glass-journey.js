@@ -5,7 +5,14 @@ import {createWhiteout} from './gymnase-whiteout.js';
 import { parseGiftFragment } from './gift-profile.js';
 
 const room=document.querySelector('.room'), control=room.querySelector('.hold');
-const giftEntry=parseGiftFragment(location.hash);
+const sharedGift=parseGiftFragment(location.hash);
+const giftExpected=new URLSearchParams(location.search).get('gift')==='1';
+const giftEntry=giftExpected&&sharedGift.kind==='none'?{kind:'invalid'}:sharedGift;
+window.addEventListener('hashchange',event=>{
+ const before=new URL(event.oldURL).hash,after=new URL(event.newURL).hash;
+ if(before===after)return;
+ if(giftExpected||parseGiftFragment(before).kind!=='none'||parseGiftFragment(after).kind!=='none')location.reload();
+});
 const giftProfile=giftEntry.kind==='valid'?giftEntry.profile:null;
 if(giftEntry.kind==='invalid'){
  const main=document.createElement('main');main.lang='zh-Hant';
