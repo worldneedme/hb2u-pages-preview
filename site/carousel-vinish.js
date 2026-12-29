@@ -3969,45 +3969,46 @@ let ze=($,Ne,planeY)=>{
  V.left=-W*F;V.right=(_-W)*F;V.top=J*F;V.bottom=-(m-J)*F;
  V.updateProjectionMatrix();V.updateMatrixWorld();
 },Ke=()=>{let $=i.getBoundingClientRect();_=Math.max(1,$.width),m=Math.max(1,$.height),M&&(M.setPixelRatio(Math.min(devicePixelRatio||1,1.75,Math.sqrt(116e4/(_*m)))),M.setSize(_,m,!1))};Ke();let tt=new ResizeObserver(Ke);tt.observe(i);let qe=new Qi(c);qe.colorSpace=ut,qe.anisotropy=2;let q=new pt(new Kn(p,g),new Ut({map:qe,transparent:!0,toneMapped:!1,depthWrite:!0}));q.rotation.x=-Math.PI*.5,k.add(q);
- const hingeCuts={active:{value:0},a:{value:new Float32Array(4)},b:{value:new Float32Array(4)}};
- const lifted=(Array.isArray(e.liftFaces)?e.liftFaces:[]).slice(0,2).filter(o=>
-  [o?.u0,o?.v0,o?.u1,o?.v1].every(x=>Number.isFinite(x)&&x>=0&&x<=1)&&o.u0<o.u1&&o.v0<o.v1
- ).map((o,j)=>{
-  const w=(o.u1-o.u0)*p,h=(o.v1-o.v0)*g,cx=((o.u0+o.u1)/2-.5)*p,cz=-( (o.v0+o.v1)/2-.5)*g;
-  const geo=new Kn(w,h),uv=geo.getAttribute('uv');
-  for(let k=0;k<uv.count;k++)uv.setXY(k,Ei(o.u0,o.u1,uv.getX(k)),Ei(o.v0,o.v1,uv.getY(k)));
-  const tile=new pt(geo,new Ut({map:qe,transparent:!0,toneMapped:!1,depthWrite:!0}));
-  tile.frustumCulled=false;tile.visible=false;
-  const bed=new pt(new Kn(w,h),new Ut({color:0xc9b896,toneMapped:!1}));bed.rotation.x=-Math.PI/2;bed.position.set(cx,-.029,cz);bed.visible=false;
-  k.add(bed,tile);
-  (j===0?hingeCuts.a:hingeCuts.b).value.set([o.u0,o.v0,o.u1,o.v1]);
-  return {o,w,h,cx,cz,tile,bed,j,face:null};
+ const grid=e.liftGrid,mask=document.createElement('canvas');mask.width=11;mask.height=9;
+ const maskCtx=mask.getContext('2d'),maskTex=new Qi(mask);
+ maskTex.flipY=false;maskTex.generateMipmaps=false;maskTex.minFilter=maskTex.magFilter=St;
+ const lifted=(grid&&Array.isArray(e.liftFaces)?e.liftFaces:[]).filter(o=>Number.isInteger(o.i)&&o.i>=0&&o.i<11&&Number.isInteger(o.j)&&o.j>=0&&o.j<9&&Number.isFinite(o.near)&&[o.u0,o.v0,o.u1,o.v1].every(x=>Number.isFinite(x)&&x>=0&&x<=1)&&o.u0<o.u1&&o.v0<o.v1).map(o=>{
+  const W=(o.u1-o.u0)*p,H=(o.v1-o.v0)*g,cx=((o.u0+o.u1)/2-.5)*p,cz=-((o.v0+o.v1)/2-.5)*g;
+  const geo=new Kn(W,H),uv=geo.getAttribute('uv');
+  for(let j=0;j<uv.count;j++)uv.setXY(j,Ei(o.u0,o.u1,uv.getX(j)),Ei(o.v0,o.v1,uv.getY(j)));
+  const tile=new pt(geo,new Ut({map:qe,transparent:!0,toneMapped:!1,depthWrite:!0}));tile.frustumCulled=false;tile.visible=false;
+  const bed=new pt(new Kn(W,H),new Ut({color:0xc9b896,toneMapped:!1}));bed.rotation.x=-Math.PI/2;bed.position.set(cx,-.029,cz);bed.visible=false;k.add(bed,tile);
+  const axis=Math.abs(cx)>Math.abs(cz)?0:1,dir=Math.sign(axis===0?cx:cz)||1;
+  return {o,w:W,h:H,cx,cz,tile,bed,axis,dir,face:null,active:false,painting:false,rim:Math.hypot(cx,cz)>.83};
  });
- if(lifted.length===2){
+ if(lifted.length){
   q.material.onBeforeCompile=s=>{
-   s.uniforms.hbdCutActive=hingeCuts.active;s.uniforms.hbdCutA=hingeCuts.a;s.uniforms.hbdCutB=hingeCuts.b;
-   s.fragmentShader=`uniform float hbdCutActive;uniform vec4 hbdCutA;uniform vec4 hbdCutB;
+   s.uniforms.hbdTileMask={value:maskTex};s.uniforms.hbdGrid={value:new Float32Array([grid.u,grid.v,grid.du,grid.dv])};s.uniforms.hbdTileSize={value:new Float32Array([grid.wu,grid.wv])};
+   s.fragmentShader=`uniform sampler2D hbdTileMask;uniform vec4 hbdGrid;uniform vec2 hbdTileSize;
 `+s.fragmentShader;
    s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-if(hbdCutActive>.5){vec2 hbdUV=vMapUv;if((all(greaterThanEqual(hbdUV,hbdCutA.xy))&&all(lessThanEqual(hbdUV,hbdCutA.zw)))||(all(greaterThanEqual(hbdUV,hbdCutB.xy))&&all(lessThanEqual(hbdUV,hbdCutB.zw))))discard;}`);
+vec2 tilePos=vec2(vMapUv.x-hbdGrid.x,hbdGrid.y-vMapUv.y)/hbdGrid.zw;
+vec2 cell=floor(tilePos);
+if(all(greaterThanEqual(cell,vec2(0.)))&&all(lessThan(cell,vec2(11.,9.)))&&all(lessThanEqual(fract(tilePos),hbdTileSize))&&texture2D(hbdTileMask,(cell+.5)/vec2(11.,9.)).r>.5)discard;`);
   };
  }
- const contactEdge=lifted.length===2?lifted.reduce((sum,c)=>sum+Math.max(0,Math.abs(c.cx)-c.w*.5),0)/2:Infinity;
  function setTileHinges(pose){
-  // Pressure is reversible and has no independent timer. Begin by barely
-  // bowing the lip as the body nears the rim; the seated plinth holds it open.
-  const lean=Ja((_pressSection(pose)-(contactEdge-.088))/.147),active=lifted.length===2&&lean>.0001;
-  hingeCuts.active.value=active?1:0;
+  const radius=_pressSection(pose)+.032*Ja((pose-.38)/.08)*(1-Ja((pose-.54)/.05));let changes=false,count=0;
   for(const c of lifted){
-   const dir=c.j===0?-1:1,angle=-dir*.33*lean,offset=-dir*c.w/2;
-   c.rz=angle;c.x=c.cx+dir*c.w/2+offset*Math.cos(angle)+dir*.046*lean;
-   c.y=offset*Math.sin(angle)+.004*lean;
-   c.tile.position.set(c.x,c.y,c.cz);c.tile.rotation.set(-Math.PI/2,0,angle,'ZYX');
-   c.tile.visible=c.bed.visible=active;
+   const near=c.o.near,center=near<.078;
+   const wave=center?Ja((pose-.115)/.075)*(1-Ja((pose-.19)/.028)):
+    Ja((radius-(near-.20))/.138)*(1-Ja((radius-(near-.062))/.055))*Ja((pose-.18)/.10);
+   const seated=c.rim?.86*Ja((radius-(near-.108))/.15)*Ja((pose-.48)/.38):0;
+   const lean=Math.max(wave,seated),active=lean>.0007;
+   if(c.active!==active){changes=true;c.active=active;c.tile.visible=c.bed.visible=active;}
+   if(!active)continue;count++;
+   const angle=-c.dir*(center?.22:.34)*lean,cs=Math.cos(angle),sn=Math.sin(angle),off=-c.dir*(c.axis===0?c.w:c.h)/2;
+   c.cs=cs;c.sn=sn;c.x=c.cx+(c.axis===0?off*(cs-1):0);c.z=c.cz+(c.axis===1?off*(cs-1):0);
+   c.y=off*sn+.002*lean;
+   c.tile.position.set(c.x,c.y,c.z);c.tile.rotation.set(-Math.PI/2-(c.axis===1?angle:0),0,c.axis===0?angle:0,'ZYX');
   }
-  return active;
+  if(changes){maskCtx.clearRect(0,0,11,9);maskCtx.fillStyle='#fff';for(const c of lifted)if(c.active)maskCtx.fillRect(c.o.i,c.o.j,1,1);maskTex.needsUpdate=true;i.dataset.contactActive=String(count);}
  }
-
  // The surrounding square texture never moves or reflows. The well cut is
  // close to the actual plinth diameter, not a disruptive rectangular hole.
  const angles=Array.from({length:56},(_,k)=>k*Math.PI/28);
@@ -4048,7 +4049,7 @@ if(hbdCutActive>.5){vec2 hbdUV=vMapUv;if((all(greaterThanEqual(hbdUV,hbdCutA.xy)
  const planeY=0,rise=-1.11*_modelScale*(1-_liftProgress($)),open=_wellOpening($);
  ze($,ie,planeY);q.position.y=planeY;
  setPlateHole(maxX*open,maxY*open);
- const tilesInMotion=setTileHinges($);
+ setTileHinges($);
  if(R){R.scale.setScalar(_modelScale);R.position.y=rise;R.visible=$>.19;}
  if(E)E.rotation.y=ir.degToRad(-20)+Ne;
  ke.material.opacity=Ja(($-.64)/.36)*.54;
@@ -4060,6 +4061,7 @@ if(hbdCutActive>.5){vec2 hbdUV=vMapUv;if((all(greaterThanEqual(hbdUV,hbdCutA.xy)
   const radius=l.w/p*maxX*open;
   const floorInk=me.bo.getContext('2d');
   for(const L of lifted){
+   const tilesInMotion=L.active;
    if(L.painting!==tilesInMotion){
     const uv=L.o,sx=Math.round(uv.u0*c.width),sy=Math.round((1-uv.v1)*c.height);
     const sw=Math.round(uv.u1*c.width)-sx,sh=Math.round((1-uv.v0)*c.height)-sy;
@@ -4079,7 +4081,7 @@ if(hbdCutActive>.5){vec2 hbdUV=vMapUv;if((all(greaterThanEqual(hbdUV,hbdCutA.xy)
    if(!L.face)continue;
    L.face.style.visibility=tilesInMotion?'visible':'hidden';
    if(tilesInMotion){
-    const world=(dx,dz)=>A(L.x+dx*Math.cos(L.rz),L.y+dx*Math.sin(L.rz),L.cz+dz);
+    const world=(dx,dz)=>L.axis===0?A(L.x+dx*L.cs,L.y+dx*L.sn,L.z+dz):A(L.x+dx,L.y+dz*L.sn,L.z+dz*L.cs);
     const corners=[world(-L.w/2,-L.h/2),world(L.w/2,-L.h/2),world(L.w/2,L.h/2),world(-L.w/2,L.h/2)];
     const pose=u_(corners,L.w/p*l.w,L.h/g*l.h);
     if(pose)L.face.style.transform=pose;
@@ -4132,4 +4134,4 @@ if(hbdCutActive>.5){vec2 hbdUV=vMapUv;if((all(greaterThanEqual(hbdUV,hbdCutA.xy)
  if(_cycleOverride!==null&&Math.abs(S-_cycleAnchor)>.1)_cycleOverride=null;
  if(w&&!N&&!T&&!document.hidden)T=requestAnimationFrame(Le);
 },dispose(){N=!0,cancelAnimationFrame(T),tt.disconnect(),document.removeEventListener("visibilitychange",we),
-_fallbackRotorCanvas?.remove(),_fallbackRotorPatch=_fallbackRotorMask=_fallbackRotorCanvas=_fallbackRotorAtlas=null,i.removeEventListener('pointerdown',_cycleDown),i.removeEventListener('pointerup',_cycleUp),i.removeEventListener('pointercancel',_cycleCancel),i.removeEventListener('lostpointercapture',_cycleCancel),k.traverse($=>{$.geometry?.dispose();for(let Ne of[$.material].flat().filter(Boolean)){for(let ie of Object.values(Ne))ie?.isTexture&&ie.dispose();Ne.dispose()}}),M?.dispose(),M?.forceContextLoss(),R=null}}}export{Mv as mountCarousel};
+maskTex.dispose(),_fallbackRotorCanvas?.remove(),_fallbackRotorPatch=_fallbackRotorMask=_fallbackRotorCanvas=_fallbackRotorAtlas=null,i.removeEventListener('pointerdown',_cycleDown),i.removeEventListener('pointerup',_cycleUp),i.removeEventListener('pointercancel',_cycleCancel),i.removeEventListener('lostpointercapture',_cycleCancel),k.traverse($=>{$.geometry?.dispose();for(let Ne of[$.material].flat().filter(Boolean)){for(let ie of Object.values(Ne))ie?.isTexture&&ie.dispose();Ne.dispose()}}),M?.dispose(),M?.forceContextLoss(),R=null}}}export{Mv as mountCarousel};
