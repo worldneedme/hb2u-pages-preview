@@ -6,23 +6,25 @@ let seed=5119;
 const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const lamps=Array.from({length:160},()=>({phase:rand(),a:rand()*Math.PI*2,spread:rand(),power:rand(),tint:rand()}));
 export const birthdayMirrorReveal=t=>ease((t-.57)/.43);
-export function drawBirthdayBridge(ctx,w,h,t,inspect=false) {
+export function drawBirthdayBridge(ctx,w,h,t,inspect=false,landing=null) {
   t=clamp(t);
   const merge=ease((t-.58)/.42), tone=ease((t-.35)/.60), ow=w/2, oh=h*.47, size=Math.hypot(w,h);
+  const remaining=1-birthdayMirrorReveal(t);
   const phaseTime=t<=.54?t:.54+.46*(1-((1-t)/.46)**2)/2;
-  ctx.save();ctx.clearRect(0,0,w,h);ctx.globalAlpha=1;ctx.fillStyle='#020305';ctx.fillRect(0,0,w,h);
+  ctx.save();ctx.clearRect(0,0,w,h);ctx.globalAlpha=1;ctx.fillStyle='rgb('+2*remaining+','+3*remaining+','+5*remaining+')';ctx.fillRect(0,0,w,h);
   const aura=ctx.createRadialGradient(ow,oh,0,ow,oh,size*.46);
   aura.addColorStop(0,`rgb(${Math.round(mix(38,29,tone))},${Math.round(mix(48,28,tone))},${Math.round(mix(68,32,tone))})`);aura.addColorStop(.44,'#0e1119');aura.addColorStop(1,'#020305');
-  ctx.globalAlpha=(inspect?1:0.9)*(1-merge);ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
+  ctx.globalAlpha=(inspect?1:0.9)*remaining;ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
   const n=w<600?99:lamps.length;
   for(let i=0;i<n;i++){
     const q=lamps[i], dx=Math.cos(q.a), dy=Math.sin(q.a);
-    const z=(q.phase+phaseTime*(.72+.28*q.spread))%1, reach=z*z*(.24+.29*q.spread)*size;
+    const speed=.72+.28*q.spread;
+    const z=t<=.54?(q.phase+t*speed)%1:Math.min(1,(q.phase+.54*speed)%1+(phaseTime-.54)*speed), reach=z*z*(.24+.29*q.spread)*size;
     const tx=ow+dx*reach,ty=oh+dy*reach;
-    const paneX=ow+dx*(.30+.20*q.spread)*w,paneY=oh+dy*(.09+.10*q.spread)*h;
+    const paneX=(landing?.x??ow)+dx*(landing?(.31+.16*q.spread)*landing.w:(.30+.20*q.spread)*w),paneY=(landing?.y??oh)+dy*(landing?(.21+.17*q.spread)*landing.h:(.09+.10*q.spread)*h);
     const x=mix(tx,paneX,merge),y=mix(ty,paneY,merge);
     if(x<0||y<0||x>w||y>h)continue;
-    const len=(2+(inspect?57:29)*z*z)*(1-merge), dim=(inspect?.39+.61*z:.13+.60*z)*(.48+.52*q.power)*(1-merge)*ease((1-z)/.15);
+    const len=(2+(inspect?57:29)*z*z)*(1-merge), dim=(inspect?.39+.61*z:.13+.60*z)*(.48+.52*q.power)*remaining*ease((1-z)/.15);
     ctx.globalAlpha=dim;
     ctx.strokeStyle=q.tint<.45?'#fff0cf':'#dbe8ff';
     ctx.lineWidth=.55+q.power*(inspect?1.85:1.2);ctx.beginPath();ctx.moveTo(x-dx*len,y-dy*len);ctx.lineTo(x+dx*.5,y+dy*.5);ctx.stroke();

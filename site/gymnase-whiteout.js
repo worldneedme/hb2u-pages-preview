@@ -3,7 +3,7 @@
  * Copyright (c) Gymnase. License: see the attribution on the preview page.
  * Moon image: NASA/JPL-Caltech/Space Science Institute, PIA12570 (public domain).
  */
-export function createWhiteout(canvas) {
+export function createWhiteout(canvas,{seamlessMoon=false}={}) {
   const gl = canvas.getContext('webgl2', {
     antialias: false,
     alpha: false,
@@ -17,6 +17,10 @@ export function createWhiteout(canvas) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const small = Math.min(screen.width, screen.height) < 700;
   const COUNT = small ? 100000 : 260000;
+  // Fix the touch-tablet pixel tier while the renderer is still hidden.
+  // Rotation may resize its surfaces, but timings, flake density and tier do not change.
+  const tabletBudget = !small && (window.devicePixelRatio || 1) >= 1.5 &&
+    matchMedia('(pointer:coarse)').matches;
   const EXPOSURE_TIME = 1 / 35;
   const CHARGE = 0.9;
   const BOX_X = 18;
@@ -568,13 +572,16 @@ void main() {
   let moonProgress = 0;
 
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const nativeDpr = Math.min(window.devicePixelRatio || 1, 2);
+    const displayArea = Math.max(1, canvas.clientWidth * canvas.clientHeight);
+    const dpr = tabletBudget ? Math.min(nativeDpr, Math.sqrt(1600000 / displayArea)) : nativeDpr;
     const cw = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const ch = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width === cw && canvas.height === ch && scene) return;
     canvas.width = cw;
     canvas.height = ch;
-    const k = Math.min(1, 1600 / Math.max(cw, ch));
+    const sceneAreaScale = tabletBudget ? Math.sqrt(1150000 / (cw * ch)) : 1;
+    const k = Math.min(1, 1600 / Math.max(cw, ch), sceneAreaScale);
     const sw = Math.max(2, Math.round(cw * k));
     const sh = Math.max(2, Math.round(ch * k));
     if (scene) drop(scene);
@@ -687,7 +694,7 @@ void main() {
         s.spaceT = 0;
       }
       if (!drag) s.leverGoal = 0;
-      if (flash) s.flash = 0.6;
+      if (flash && !seamlessMoon) s.flash = 0.6;
     }
   }
 
