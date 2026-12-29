@@ -76,6 +76,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
+          HB2U_PREVIOUS_GITHUB_SHA: ${{ github.event.before }}
           CI: 'true'
         run: |
           python3 - <<'PY'
@@ -125,37 +126,25 @@ jobs:
                       all(domain == hostname for domain in (item.get('domains') or []))):
                   raise SystemExit('Existing Pages project/branch/domain/source did not match the isolated preview; refused to deploy')
 
-          # List via the account-scoped endpoint; never interpret an authorization 404 as absence.
-          matches = []
-          for page in range(1, 101):
-              payload = request_api(f'?page={page}&per_page=10')
-              listing = payload['result']
-              matches.extend(item for item in listing if item.get('name') == project)
-              page_info = payload.get('result_info') or {}
-              total_pages = page_info.get('total_pages')
-              if (type(total_pages) is int and page >= total_pages) or (total_pages is None and not listing):
-                  break
-          else:
-              raise SystemExit('Could not prove project absence; deployment stopped')
-          if len(matches) > 1:
-              raise SystemExit('Ambiguous Cloudflare project match; deployment stopped')
-          if matches:
-              verify_project(request_api('/' + project)['result'])
-              # Fail closed: the public marker must prove this exact GitHub repo bootstrapped the project.
-              req = urllib.request.Request(f'https://{hostname}/{marker}?check={secrets.token_hex(8)}',
-                                           headers={'Cache-Control': 'no-cache'})
-              try:
-                  with client.open(req, timeout=25) as response:
-                      bound = response.status == 200 and response.read(1024) == binding
-              except Exception:
-                  bound = False
-              if not bound:
-                  raise SystemExit('Pages name already occupied or first deployment incomplete; ownership marker missing. No deployment made.')
-          else:
-              created = request_api(body={'name': project, 'production_branch': 'main'})['result']
-              verify_project(created)
-              verify_project(request_api('/' + project)['result'])
-
+          # This workflow now updates only the already bound preview; never creates a replacement.
+          approved_binding_sha = '7b600dfd7cd8e5ccccd75e55ada8f12a962391b67916c07ba3adc5dc7e08cac1'
+          if hashlib.sha256(binding).hexdigest() != approved_binding_sha:
+              raise SystemExit('Cloudflare account does not match the independently verified preview binding')
+          current = request_api('/' + project)['result']
+          verify_project(current)
+          canonical = current.get('canonical_deployment') or {}
+          baseline = '97b75a711a7367949747e169c6c7d7ea436f8a57'
+          accepted = {baseline, os.environ['GITHUB_SHA']}
+          # A subsequent valid push may use its explicitly trusted previous GitHub commit.
+          prev = os.environ.get('HB2U_PREVIOUS_GITHUB_SHA', '')
+          if re.fullmatch(r'[0-9a-f]{40}', prev) and prev != '0' * 40:
+              accepted.add(prev)
+          md = (canonical.get('deployment_trigger') or {}).get('metadata') or {}
+          if not (canonical.get('environment') == 'production' and md.get('branch') == 'main'
+                  and md.get('commit_hash') in accepted
+                  and (canonical.get('latest_stage') or {}).get('status') == 'success'):
+              raise SystemExit('Cloudflare canonical production deployment does not match the approved preview history')
+          print('Verified isolated project, account binding and canonical deployment through Cloudflare API')
           (stage / marker).write_bytes(binding)
           tool = pathlib.Path(os.environ['RUNNER_TEMP']) / 'hb2u-wrangler/node_modules/.bin/wrangler'
           # Wrangler's raw output is not surfaced; only whitelisted HTTP/error codes leave this process.
