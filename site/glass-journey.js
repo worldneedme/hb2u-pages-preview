@@ -3576,7 +3576,7 @@ document.addEventListener('visibilitychange',()=>{
 // requesting any sensors; only a separate explicit tap can ask for motion.
 let carouselModuleJob=null,carouselModule=null,carouselWarmTask=0,carouselWarmKind='';
 function loadCarouselModule(){
- if(!carouselModuleJob)carouselModuleJob=import('./carousel-vinish.js').then(m=>(carouselModule=m)).catch(e=>{carouselModuleJob=null;throw e;});
+ if(!carouselModuleJob)carouselModuleJob=import('./carousel-vinish.js?v=c408a5beec').then(m=>(carouselModule=m)).catch(e=>{carouselModuleJob=null;throw e;});
  return carouselModuleJob;
 }
 function clearCarouselWarm(){
@@ -3631,7 +3631,7 @@ function openCarousel(motionDriven){
  loadCarouselModule().then(async ({mountCarousel})=>{
   if(cancelled)return;
   const snap=mosaic.snapshot(w,h,dpr);
-  const instance=await mountCarousel({shell,snap,reduce,motion:motionDriven,pitch:motionDriven?pitchFromTilt():.56,onTurn:()=>hbdSound.startMusicBox(),musicBeat:hbdSound.musicBoxBeat});
+  const instance=await mountCarousel({shell,snap,reduce,recipientName:greetingName,motion:motionDriven,pitch:motionDriven?pitchFromTilt():.56,onTurn:()=>hbdSound.startMusicBox(),musicBeat:hbdSound.musicBoxBeat});
   if(cancelled){instance.dispose();return;}
   mounted=instance;clearTimeout(deadline);
   if(motionDriven){deliverTilt=x=>mounted?.setPitch(x);deliverTilt(pitchFromTilt());}
