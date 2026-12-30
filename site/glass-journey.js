@@ -780,6 +780,7 @@ bookMotionStyle.textContent+=`
 `;
 bookMotionStyle.textContent+="\n/* One textured face throughout snow, lunar reveal and the silver seal. */\n.letter-finale .date-seal::before{\n background:linear-gradient(109deg,transparent 21%,rgb(4 9 18 / calc(var(--moon-veil,0) * .64)) 65%,rgb(4 9 18 / var(--moon-veil,0)) 100%),var(--moon-print) center / 113% 113% no-repeat;\n filter:saturate(.18) brightness(var(--moon-light,1));\n}\n.room[data-journey=moon] .date-seal{background:transparent;box-shadow:none}\n";
 bookMotionStyle.textContent+='\n.room[data-book=true] .year-nav :is(.year-prev,.year-next){display:inline-grid;place-items:center;box-sizing:border-box;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:50%;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}.room[data-book=true] .year-nav :is(.year-prev,.year-next)[hidden]{display:none}.year-nav .year-turn-arrow{width:24px;height:24px;pointer-events:none}.year-nav :is(.year-prev,.year-next):focus-visible{outline:1px solid #e4ca97;outline-offset:2px}.year-nav [data-press-repeat]{box-shadow:inset 0 0 0 1px #f3e3bb9e,0 0 9px #d1ab5d44}.postcard-letter[data-edge-hold="next"] .page-corner.next::after,.postcard-letter[data-edge-hold="prev"] .page-corner.prev::after{opacity:1;transform:scale(1)}';
+bookMotionStyle.textContent+='\n.room[data-tablet-spread][data-book=true] .postcard-letter{touch-action:pan-y} .room[data-tablet-spread][data-book=true] .page-corner{min-width:48px;min-height:48px}';
 document.head.append(bookMotionStyle);
 const frontPocket=document.createElement('div');frontPocket.className='paper-pocket foreground-pocket';frontPocket.setAttribute('aria-hidden','true');finale.append(frontPocket);
 const postcardControl=document.createElement('button');postcardControl.type='button';postcardControl.className='postcard-turn';postcardControl.lang='zh-Hant';postcardControl.hidden=true;postcardControl.textContent='橫過來，或輕觸繼續';room.append(postcardControl);
@@ -787,22 +788,29 @@ let letterSettling=false,letterSettleToken=0;
 const landscapeView=matchMedia('(orientation: landscape)');
 const phoneLayoutTest=enter.get('phone-test')==='1';
 const phoneQuery=matchMedia(phoneLayoutTest?'all':'(max-width: 600px), (pointer: coarse) and (max-width: 1024px)');
-let calendarMode=phoneQuery.matches;
+const tabletDevice=/iPad/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const tabletRoom=matchMedia('(orientation: landscape) and (min-width: 900px) and (min-height: 560px)');
+const tabletSpread=()=>!phoneLayoutTest&&tabletDevice&&tabletRoom.matches;
+const wantsCalendar=()=>phoneLayoutTest||(tabletDevice?!tabletSpread():phoneQuery.matches);
+let calendarMode=wantsCalendar();
 const phoneView={get matches(){return calendarMode;}};
 function isCalendar(){return calendarMode;}
 if(phoneLayoutTest){room.style.setProperty('width','min(100%, 414px)','important');room.style.setProperty('margin-inline','auto','important');}
-function syncPhoneLayout(){room.toggleAttribute('data-phone-flow',calendarMode);room.toggleAttribute('data-calendar',calendarMode);}
+function syncPhoneLayout(){room.toggleAttribute('data-phone-flow',calendarMode);room.toggleAttribute('data-calendar',calendarMode);room.toggleAttribute('data-tablet-spread',tabletSpread());}
 function flushPhoneLayout(){
  // A sheet keeps its current hinge axis until its animation settles.
- if(calendarMode===phoneQuery.matches||turning||drag||viewPending||letterSettling||dominoShown)return false;
- calendarMode=phoneQuery.matches;syncPhoneLayout();
+ const next=wantsCalendar();
+ if(calendarMode===next||turning||drag||viewPending||letterSettling||dominoShown)return false;
+ if(!next&&(micMode!=='idle'||auditHeld))stopBookWind();
+ calendarMode=next;syncPhoneLayout();
  if(cardReady&&!bookMode){
   postcard.toggleAttribute('data-letter-full',calendarMode);
   paintLetterLabel();
  }
  return true;
 }
-syncPhoneLayout();phoneQuery.addEventListener('change',()=>{if(flushPhoneLayout())updateBook();});
+function adaptBookFormat(){if(flushPhoneLayout())updateBook();}
+syncPhoneLayout();phoneQuery.addEventListener('change',adaptBookFormat);tabletRoom.addEventListener('change',adaptBookFormat);
 const narrowQuery=matchMedia('(max-width:600px) and (orientation:portrait)');
 const narrowBook={get matches(){return calendarMode&&narrowQuery.matches;}};
 const turnCue=document.createElement('div');turnCue.className='letter-rotate-cue';turnCue.lang='zh-Hant';turnCue.hidden=true;
@@ -1198,8 +1206,8 @@ function canPressPage(){
   &&!postcard.hasAttribute('data-hinged')&&Number.isInteger(nowYear);
 }
 function withinPageRange(owner){return owner.dir>0?nowYear<2026:nowYear>birthYear;}
-function mouseEdgeAt(x,y){
- if(!canPressPage()||isCalendar()||phoneQuery.matches||!mouseEdges.matches)return 0;
+function bookEdgeAt(x,y,input='mouse'){
+ if(!canPressPage()||isCalendar()||!(input==='touch'?tabletSpread():mouseEdges.matches))return 0;
  const b=postcard.getBoundingClientRect(),edge=Math.max(38,Math.min(78,b.width*.13));
  if(y<b.top||y>=b.bottom||x<b.left||x>=b.right)return 0;
  return x<=b.left+edge?-1:x>=b.right-edge?1:0;
@@ -1249,7 +1257,7 @@ function releasePageHold(e,node,commit){
  const owner=pageHold;
  if(!owner||owner.id!==e.pointerId||owner.node!==node)return;
  const shortEdge=commit&&owner.edge&&!owner.armed&&!owner.corner&&Math.hypot(e.clientX-owner.x,e.clientY-owner.y)<9
-  &&mouseEdgeAt(e.clientX,e.clientY)===owner.dir;
+  &&bookEdgeAt(e.clientX,e.clientY,e.pointerType)===owner.dir;
  endPageHold(owner);
  if(shortEdge)turnYear(owner.dir,owner.dir>0&&owner.from===2026,e.isTrusted);
 }
@@ -1272,8 +1280,8 @@ for(const [button,dir] of [[yrPrev,-1],[yrNext,1]]){
  });
 }
 postcard.addEventListener('pointerdown',e=>{
- if(e.pointerType!=='mouse'||!e.isPrimary||e.button!==0)return;
- const dir=mouseEdgeAt(e.clientX,e.clientY);
+ if(!['mouse','touch'].includes(e.pointerType)||!e.isPrimary||e.button!==0)return;
+ const dir=bookEdgeAt(e.clientX,e.clientY,e.pointerType);
  if(!dir)return;
  const corner=e.target instanceof Element&&Boolean(e.target.closest('.page-corner'));
  beginPageHold(e,postcard,dir,true,corner);
@@ -2402,10 +2410,11 @@ function beginLeafDrag(e){
  if(onCue&&(!isCalendar()||yrNext.disabled))return;
  if(dominoShown||turning&&!isCalendar())return;
  const corner=e.target.closest('.page-corner'),cal=isCalendar(),mobile=!cal&&narrowBook.matches&&e.pointerType==='touch';
- if(!corner&&!mobile&&!cal)return;
+ const tablet=!cal&&tabletSpread()&&e.pointerType==='touch';
+ if(!corner&&!mobile&&!cal&&!tablet)return;
  // The last sheet requires a NEW deliberate gesture after 2026 has settled.
  const finalReady=!turning&&nowYear===2026&&(cal?e.pointerType==='touch':corner===corners[1]&&e.pointerType==='mouse');
- drag={id:e.pointerId,x:e.clientX,y:e.clientY,delta:corner?(corner===corners[0]?-1:1):0,corner:Boolean(corner),mobile,cal,finalReady,queuedOnly:turning,progress:0,onCue};
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,delta:corner?(corner===corners[0]?-1:1):0,corner:Boolean(corner),mobile,tablet,cal,finalReady,queuedOnly:turning,progress:0,onCue};
  if(cal){
   const b=postcard.getBoundingClientRect();
   drag.paperHeight=b.height;drag.paperGrip=Math.max(64,Math.min(b.height-calendarBindingY,e.clientY-b.top-calendarBindingY));
@@ -2435,6 +2444,10 @@ function moveLeafDrag(e){
  if(g.cal&&(!turnNav.hasAttribute('data-calendar-cue-done')||turnNav.hasAttribute('data-calendar-cue-landmark'))){
   const lift=g.y-e.clientY;
   turnNav.toggleAttribute('data-calendar-cue-drag',g.delta>0&&lift>12&&lift>Math.abs(g.x-e.clientX)*1.2);
+ }
+ if(g.tablet&&!g.corner&&!g.paint){
+  const x=g.x-e.clientX;
+  g.delta=Math.abs(x)>9&&Math.abs(x)>Math.abs(g.y-e.clientY)*1.25?Math.sign(x):0;
  }
  if(!g.delta||reduced||g.queuedOnly)return;
  const dx=(g.cal?g.y-e.clientY:g.x-e.clientX)*g.delta,dy=Math.abs(g.cal?g.x-e.clientX:g.y-e.clientY);
@@ -2493,7 +2506,7 @@ async function endDrag(e,cancel=false){
    dx>Math.max(84,years.clientWidth*.72)*.23/.91&&dx>dy*1.2);
   if(deliberateFinal){launchDomino(null,e.isTrusted);return;}
   if(g.cal){const delta=calendarRelease(g,e);if(delta)turnYear(delta);}
-  else if(g.mobile){if(Math.abs(dx)>32&&Math.abs(dx)>dy*1.2)turnYear(dx>0?1:-1);}
+  else if(g.mobile||g.tablet){if(Math.abs(dx)>32&&Math.abs(dx)>dy*1.2)turnYear(dx>0?1:-1);}
   else if(Math.abs(dx)<9&&dy<13)turnYear(g.delta,g.corner);
  }
  turnNav.removeAttribute('data-calendar-cue-drag');
@@ -3573,13 +3586,13 @@ function desktopReveal(){
  openCarousel(false);
 }
 desktopLift.addEventListener('pointerdown',e=>{
- if(desktopLift.hidden||closeCarousel||desktopGrip||!e.isPrimary||e.pointerType!=='mouse'||e.button!==0)return;
+ if(desktopLift.hidden||closeCarousel||desktopGrip||!e.isPrimary||e.button!==0||!(e.pointerType==='mouse'||e.pointerType==='touch'&&tabletSpread()))return;
  if(e.cancelable)e.preventDefault();
  desktopGrip={id:e.pointerId,x:e.clientX,y:e.clientY};desktopLift.dataset.dragActive='';desktopLift.setPointerCapture(e.pointerId);
 });
 desktopLift.addEventListener('pointermove',e=>{
  if(desktopGrip?.id!==e.pointerId)return;
- if(!(e.buttons&1)){clearDesktopGrip();return;}
+ if(e.pointerType==='mouse'&&!(e.buttons&1)){clearDesktopGrip();return;}
  const up=desktopTravel(e);
  desktopLift.toggleAttribute('data-drag-ready',up>=40);
 });
