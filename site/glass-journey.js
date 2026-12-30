@@ -627,18 +627,25 @@ const narrowBook={get matches(){return calendarMode&&narrowQuery.matches;}};
 const turnCue=document.createElement('div');turnCue.className='letter-rotate-cue';turnCue.lang='zh-Hant';turnCue.hidden=true;
 turnCue.innerHTML='<svg aria-hidden="true" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3a8 8 0 0 1 6.5 6l1-3m-1 3-3-1"/><g class="turn-phone"><rect x="8.2" y="5.5" width="9.6" height="15" rx="1.8"/><path d="M11.7 17.8h2.6"/></g></svg><span>請將手機橫過來</span>';
 turnCue.id='letter-rotate-label';room.append(turnCue);
-const calGuide=document.createElement('span');calGuide.className='calendar-guide';calGuide.lang='zh-Hant';calGuide.id='birthday-calendar-swipe';
-calGuide.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4m-4 4 4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><span>向上滑翻頁</span>';
-calGuide.hidden=true;room.append(calGuide);
-let calendarSwipeGuideSeen=false;
+const gestureArrowPath='M-11 5C-9-6-2-8 10-2M4-7 10-2 3 1';
+const sharedGestureArrow=new Path2D(gestureArrowPath);
+const gestureArrow=(angle,cls='')=>'<svg class="'+cls+'" viewBox="-13 -13 26 26" aria-hidden="true" focusable="false"><path d="'+gestureArrowPath+'" transform="rotate('+angle+')" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const envelopeUpCue=document.createElement('span');
+envelopeUpCue.className='envelope-up-cue';envelopeUpCue.setAttribute('aria-hidden','true');
+envelopeUpCue.innerHTML=gestureArrow(-90)+'<span>向上滑開信封</span>';
+finale.append(envelopeUpCue);
 bookMotionStyle.textContent+=`
-.room[data-calendar][data-book=true]:not([data-domino-active]) .calendar-guide:not([hidden]){
- z-index:6;top:calc(var(--cal-c) + var(--cal-h)/2 - 35px);display:inline-flex;
- gap:3px;align-items:center;color:#4c4538;background:#f8efdbf5;
- font:500 12px/1.3 system-ui,sans-serif;border:1px solid #8a745b66;
- padding:3px 8px 3px 5px;border-radius:999px;box-shadow:0 1px 3px #49371c26
+.envelope-up-cue{display:none;pointer-events:none}
+.room[data-calendar][data-journey="closed-letter"] .envelope-up-cue{
+ display:inline-flex;position:absolute;align-items:center;gap:4px;left:50%;translate:-50% 0;
+ top:calc(var(--seal-y) - min(24vw,105px));z-index:6;
+ font:500 12px/1.3 system-ui,sans-serif;color:#e9dec5;white-space:nowrap;
 }
-.room .calendar-guide svg{width:17px;height:17px;flex:none;}
+.envelope-up-cue svg{width:20px;height:20px;color:#f5dfad}
+.room[data-calendar][data-journey="closed-letter"] .letter-envelope,
+.room[data-calendar][data-journey="closed-letter"] .date-seal{
+ touch-action:none;pointer-events:auto;
+}
 /* A fixed round opening, independent of WebKit's native button geometry. */
 .room[data-calendar] .letter-finale .date-seal{
  appearance:none;-webkit-appearance:none;display:block;padding:0;
@@ -653,13 +660,19 @@ bookMotionStyle.textContent+=`
  transform:translate(var(--seal-shift,0px),var(--seal-lift,0px)) rotate(var(--seal-roll,0deg));
  overflow:visible;scale:1;
 }
-.room[data-calendar][data-book=true] .year-nav .year-next[data-vertical-turn]:not([disabled]){
- color:#423c32;background:#f7ecd4;border-radius:50%;border:1px solid #897357;
+.room[data-calendar][data-book=true] .year-nav .year-next[data-vertical-turn]{
+ position:absolute;inset-inline-end:0;top:0;display:inline-flex;justify-content:center;align-items:center;gap:3px;
+ width:auto;min-width:44px;height:44px;padding:0 8px;
+ color:#3f493b;background:#f7ecd4;border-radius:999px;border:1px solid #887859;
+ font:500 12px/1.2 system-ui,sans-serif;white-space:nowrap;
 }
-@media(prefers-reduced-motion:no-preference){
- .room .calendar-guide:not([hidden]) svg{animation:calendar-arrow-once .78s .25s ease-in-out 2}
+.room[data-calendar][data-book=true] .year-nav .year-next[data-vertical-turn] svg{width:18px;height:18px;flex:none;color:#456352}
+.room[data-calendar][data-book=true] .year-nav .year-prev:not(:focus-visible){
+ position:absolute;clip-path:inset(50%);width:1px;min-width:0;height:1px;min-height:0;padding:0;overflow:hidden;white-space:nowrap;
 }
-@keyframes calendar-arrow-once{50%{transform:translateY(-3px)}}
+.room[data-calendar][data-book=true] .year-nav .year-prev:focus-visible{
+ width:auto;padding:0 8px;white-space:nowrap
+}
 `;
 function syncLetterCue(){
  const show=!letterSettling&&!isCalendar()&&phoneView.matches&&!landscapeView.matches&&cardReady&&!bookMode&&!viewPending
@@ -673,9 +686,7 @@ const corners=[-1,1].map(delta=>{const el=document.createElement('button');el.cl
 let autoOpenArmed=false,cardReady=false,bookMode=false,birthYear=null,nowYear=null,turning=false,bookToken=0,activeTarget=null,queuedTurns=[],drag=null,hintSeen=false,hintTimer=0;
 function renderLayout(){
  syncLetterCue();
- const stacked=bookMode&&(isCalendar()||narrowBook.matches);calGuide.hidden=!(bookMode&&isCalendar()&&!viewPending&&!calendarSwipeGuideSeen&&nowYear===birthYear);
- if(!calGuide.hidden)turnNav.setAttribute('aria-describedby',calGuide.id);else turnNav.removeAttribute('aria-describedby');
- postcard.toggleAttribute('data-stacked',stacked);
+ const stacked=bookMode&&(isCalendar()||narrowBook.matches);postcard.toggleAttribute('data-stacked',stacked);
  room.dataset.book=String(bookMode);room.dataset.stacked=String(stacked);
  if(!stacked){if(!rotateHint.hidden){clearTimeout(hintTimer);rotateHint.hidden=true;}return;}
  if(!isCalendar()&&phoneView.matches&&!hintSeen&&!viewPending){hintSeen=true;rotateHint.hidden=false;hintTimer=setTimeout(()=>{rotateHint.hidden=true;},4800);}
@@ -685,12 +696,12 @@ const turnNav=document.createElement('nav');turnNav.className='year-nav';turnNav
 turnNav.innerHTML='<button type="button" class="year-prev">上一年</button><button type="button" class="year-open">翻開年歲</button><button type="button" class="year-next">下一年</button>';room.append(turnNav);
 const yrPrev=turnNav.querySelector('.year-prev'),yrNext=turnNav.querySelector('.year-next'),yrOpen=turnNav.querySelector('.year-open');
 const sidewaysLeafArrow=dir=>'<svg class="year-turn-arrow" viewBox="-12 -11 24 24" aria-hidden="true" focusable="false"><g'+(dir<0?' transform="scale(-1 1)"':'')+'><path d="M-11 5C-9-6-2-8 10-2M4-7 10-2 3 1" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
-const verticalLeafArrow=dir=>'<svg class="year-turn-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5m-5 5 5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"'+(dir<0?' transform="rotate(180 12 12)"':'')+'/></svg>';
+const verticalLeafArrow=dir=>gestureArrow(dir<0?90:-90,'year-turn-arrow');
 let navIsVertical=null;
 function syncCalendarArrows(){
  const isVertical=isCalendar();if(navIsVertical===isVertical)return;navIsVertical=isVertical;
  const icons=isVertical?verticalLeafArrow:sidewaysLeafArrow;
- yrPrev.innerHTML=icons(-1);yrNext.innerHTML=icons(1);
+ yrPrev.innerHTML=isVertical?'上一頁':icons(-1);yrNext.innerHTML=icons(1)+(isVertical?'<span data-swipe-caption>上滑翻頁</span>':'');
  yrNext.toggleAttribute('data-vertical-turn',isVertical);
 }
 yrPrev.setAttribute('aria-label','上一年');yrNext.setAttribute('aria-label','下一頁');syncCalendarArrows();
@@ -1019,6 +1030,8 @@ function updateBook(){
  yrPrev.hidden=yrNext.hidden=!bookMode;
  const last=nowYear===2026&&!turning;
  syncYearControlBoundaries();
+ const swipeCaption=yrNext.querySelector('[data-swipe-caption]');
+ if(swipeCaption){const text=last?'上滑看骨牌':'上滑翻頁';if(swipeCaption.textContent!==text)swipeCaption.textContent=text;}
  yrNext.setAttribute('aria-label',last?'翻到多米諾':'下一頁');corners[1].setAttribute('aria-label',last?'翻到多米諾':'翻到下一頁');
  corners.forEach(el=>{el.hidden=!bookMode||viewPending||isCalendar()||narrowBook.matches;});renderLayout();syncWind();
  if(bookMode){
@@ -1408,7 +1421,6 @@ function animateLeaf(paint,from,to,ms,token,begun=null){
 }
 function finishTurn(target,token){
  if(token!==bookToken)return;
- if(target!==nowYear&&isCalendar())calendarSwipeGuideSeen=true;
  if(target!==nowYear){windSettledAt=performance.now();hbdSound.paperLand(Math.sign(target-nowYear));if(micMode==='active')windMark('landed',windSettledAt);}
  resetLeaf();nowYear=target;paintPrint(target);turning=false;activeTarget=null;updateBook();
  if(nowYear===2026){if(micMode!=='idle'||auditHeld)stopBookWind();}
@@ -1772,6 +1784,22 @@ function openLetter(){
  setStage('open-letter');replay.focus({preventScroll:true});
 }
 seal.addEventListener('click',openLetter);
+let envelopeGrip=null;
+const envelopeSurface=finale.querySelector('.letter-envelope');
+function clearEnvelopeGrip(){envelopeGrip=null;}
+room.addEventListener('pointerdown',event=>{
+ if(!isCalendar()||stage!=='closed-letter'||!event.isPrimary||event.pointerType!=='touch'||
+    !event.target.closest?.('.letter-envelope,.date-seal'))return;
+ envelopeGrip={id:event.pointerId,x:event.clientX,y:event.clientY};
+ (event.target.closest('.date-seal')||envelopeSurface).setPointerCapture(event.pointerId);
+});
+room.addEventListener('pointerup',event=>{
+ const grip=envelopeGrip;if(!grip||event.pointerId!==grip.id)return;clearEnvelopeGrip();
+ const dy=grip.y-event.clientY,dx=Math.abs(grip.x-event.clientX);
+ if(dy>=32&&dy>1.25*dx){event.preventDefault();openLetter();}
+});
+room.addEventListener('pointercancel',clearEnvelopeGrip);
+room.addEventListener('lostpointercapture',clearEnvelopeGrip);
 // Fold, seal and light share the same envelope geometry.
 function trackEnvelopeRetreat(){
  if(!postcard.hasAttribute('data-pocket-retreat'))return;
@@ -1786,16 +1814,15 @@ function drawEnvelopeOpening(t){
  const age=Math.max(0,(t-sealOpenedAt)/1000), at=reduced?2.92:age;
  const sealR=worldPose(1).r, peel=smooth((at-.055)/.30), clear=smooth((at-.17)/.73);
  const crack=smooth((at-.38)/.29), unfold=smooth((at-.58)/.83);
- // Land the same coin inside the upper-right corner of this envelope,
- // not on an unrelated edge of the screen. Keep it visible through extraction.
+ // The seal travels straight down; the flap and letter move up.
+ // Keep the full coin on-screen while the two directions separate.
  const envelopeWidth=Math.min(w*.79,490);
- const cornerX=Math.max(0,envelopeWidth*.5-sealR*1.36);
- const cornerY=-Math.min(h*.21,envelopeWidth*.293);
+ const sealDrop=Math.max(0,Math.min(envelopeWidth*.235,h*.91-worldPose(1).y-sealR));
  if(at>=.57&&letterFoley===0){hbdSound.hit('page');letterFoley=1;}
  if(at>=.73&&letterFoley===1){if(!reduced)hbdSound.hit('extract');letterFoley=2;}
  writeOpenPose(finale,'--paper-turn',(8.5*crack+163.5*unfold)+'deg');
- writeOpenPose(finale,'--seal-lift',(-sealR*.23*peel+(cornerY+sealR*.23)*clear)+'px');
- writeOpenPose(finale,'--seal-shift',(sealR*.11*peel+(cornerX-sealR*.11)*clear)+'px');
+ writeOpenPose(finale,'--seal-lift',(sealR*.13*peel+(sealDrop-sealR*.13)*clear)+'px');
+ writeOpenPose(finale,'--seal-shift','0px');
  writeOpenPose(finale,'--seal-tilt',(-9*peel-7*clear)+'deg');
  writeOpenPose(finale,'--seal-roll',(-3*peel+10*clear)+'deg');
  writeOpenPose(finale,'--seal-embers',String(1-smooth((at-(isCalendar()?1.40:.94))/(isCalendar()?.29:.34))));
@@ -1977,7 +2004,7 @@ control.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')releasePres
 window.addEventListener('blur',()=>releasePressure(false));
 window.addEventListener('pagehide',()=>releasePressure(false));
 document.addEventListener('visibilitychange',()=>{syncFXVisibility();if(document.hidden)releasePressure(false);else if(stage==='snow'||stage==='moon')last=0;});
-replay.addEventListener('click',()=>{hbdSound.stop();podium.hide();delete room.dataset.dominoActive;postcard.removeAttribute('data-pocket-retreat');clearCrease(creaseRun);portraitInk=null;autoOpening=null;dominoShown=false;calendarSwipeGuideSeen=false;postcard.inert=false;turnNav.inert=false;windUI.inert=false;touch=false;snowHoldAt=snowReleaseAt=moonFirstFrameAt=null;boost=0;fractureTime=0;charge=0;armed=false;releasing=false;sealOpenedAt=0;cardReady=false;letterSettling=false;letterSettleToken++;stopBookWind();windUI.hidden=true;viewToken++;viewPending=false;postcardControl.disabled=false;bookMode=false;turning=false;nowYear=null;queuedTurns=[];activeTarget=null;drag=null;years.querySelector('.portrait-leaf')?.remove();renderLayout();bookToken++;turnNav.hidden=true;years.hidden=yearLeft.hidden=bookHinge.hidden=true;delete postcard.dataset.hinged;[...postcard.getAnimations(),...bookHinge.getAnimations()].forEach(a=>a.cancel());postcard.classList.remove('reading-years','paper-out');finale.classList.remove('envelope-away');resetLeaf();postcard.hidden=true;postcardControl.hidden=true;postcard.removeAttribute('data-letter-full');postcard.removeAttribute('data-phone-unfold');delete postcard.dataset.view;postcard.style.removeProperty('--letter-reveal');postcard.style.removeProperty('--letter-pull');postcard.style.removeProperty('--letter-mask');postcard.style.removeProperty('--letter-mask-top');finale.style.removeProperty('--envelope-exit');delete room.dataset.landing;delete finale.dataset.open;for(const key of ['--seal-lift','--seal-shift','--seal-tilt','--seal-roll','--seam-beam','--lining-glow','--opening-aperture','--box-show','--box-rise','--box-angle','--box-light','--look-x','--look-y'])finale.style.removeProperty(key);finale.style.removeProperty('--seal-embers');finale.style.removeProperty('--paper-turn');seal.setAttribute('aria-expanded','false');whiteout?.reset();Object.assign(portable,{d:0,t:40,wind:0,speed:70/3.6});whiteoutCanvas.style.opacity='0';if(inspect){bridgeStart=0;setStage('bridge');return;}if(jump==='letter'&&stage==='open-letter'){setStage('closed-letter');seal.focus({preventScroll:true});return;}setStage('seal');});
+replay.addEventListener('click',()=>{hbdSound.stop();podium.hide();delete room.dataset.dominoActive;postcard.removeAttribute('data-pocket-retreat');clearCrease(creaseRun);portraitInk=null;autoOpening=null;dominoShown=false;postcard.inert=false;turnNav.inert=false;windUI.inert=false;touch=false;snowHoldAt=snowReleaseAt=moonFirstFrameAt=null;boost=0;fractureTime=0;charge=0;armed=false;releasing=false;sealOpenedAt=0;cardReady=false;letterSettling=false;letterSettleToken++;stopBookWind();windUI.hidden=true;viewToken++;viewPending=false;postcardControl.disabled=false;bookMode=false;turning=false;nowYear=null;queuedTurns=[];activeTarget=null;drag=null;years.querySelector('.portrait-leaf')?.remove();renderLayout();bookToken++;turnNav.hidden=true;years.hidden=yearLeft.hidden=bookHinge.hidden=true;delete postcard.dataset.hinged;[...postcard.getAnimations(),...bookHinge.getAnimations()].forEach(a=>a.cancel());postcard.classList.remove('reading-years','paper-out');finale.classList.remove('envelope-away');resetLeaf();postcard.hidden=true;postcardControl.hidden=true;postcard.removeAttribute('data-letter-full');postcard.removeAttribute('data-phone-unfold');delete postcard.dataset.view;postcard.style.removeProperty('--letter-reveal');postcard.style.removeProperty('--letter-pull');postcard.style.removeProperty('--letter-mask');postcard.style.removeProperty('--letter-mask-top');finale.style.removeProperty('--envelope-exit');delete room.dataset.landing;delete finale.dataset.open;for(const key of ['--seal-lift','--seal-shift','--seal-tilt','--seal-roll','--seam-beam','--lining-glow','--opening-aperture','--box-show','--box-rise','--box-angle','--box-light','--look-x','--look-y'])finale.style.removeProperty(key);finale.style.removeProperty('--seal-embers');finale.style.removeProperty('--paper-turn');seal.setAttribute('aria-expanded','false');whiteout?.reset();Object.assign(portable,{d:0,t:40,wind:0,speed:70/3.6});whiteoutCanvas.style.opacity='0';if(inspect){bridgeStart=0;setStage('bridge');return;}if(jump==='letter'&&stage==='open-letter'){setStage('closed-letter');seal.focus({preventScroll:true});return;}setStage('seal');});
 if(inspect)replay.textContent='重播跨年衔接';
 bookMotionStyle.textContent+="\n.domino-finale{position:absolute;inset:0;overflow:hidden;z-index:29;isolation:isolate;color:#48382b;outline:none;background:#080b14}\n.domino-finale[hidden],.domino-finale [hidden]{display:none!important}\n.domino-finale canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}\n.domino-finale .domino-push{position:absolute;display:block;z-index:1;padding:0;margin:0;border:0;border-radius:5px;background:transparent;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent}.domino-push:active{cursor:grabbing}.domino-push:focus-visible{outline:1px solid #62452e;outline-offset:4px}\n.domino-ink{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0;pointer-events:none;border-radius:2px}\n.domino-finale footer{z-index:2;position:absolute;left:12px;right:12px;bottom:max(20px,env(safe-area-inset-bottom));text-align:center;font:13px/1.4 system-ui;pointer-events:none}\n.domino-finale footer > div,.domino-finale label{margin-top:7px}\n.domino-finale button,.domino-finale label{pointer-events:auto}\n.domino-finale button{border:1px solid #72543c70;border-radius:999px;padding:.65em 1em;margin:2px 4px;background:#f6eedeee;color:#48382b;cursor:pointer;font:inherit}\n .domino-finale:is([data-phase=turn],[data-phase=scrub],[data-phase=retract]) footer{visibility:hidden}\n.domino-finale:is([data-phase=scrub],[data-phase=retract]){pointer-events:none}\n";
 const podium=createDominoFinale(room,hbdSound,()=>{
@@ -2209,8 +2236,7 @@ function drawPushArrow(quad){
  const cx=clamp(left+13,22,w-29),cy=clamp(top-21,16,h-26);
  g.save();g.translate(cx,cy);g.strokeStyle='#456352';g.lineWidth=1.45;g.lineCap='round';g.lineJoin='round';
  g.shadowColor='#fdf6e7';g.shadowBlur=2;
- g.beginPath();g.moveTo(-11,5);g.bezierCurveTo(-9,-6,-2,-8,10,-2);
- g.moveTo(4,-7);g.lineTo(10,-2);g.lineTo(3,1);g.stroke();g.restore();
+ g.stroke(sharedGestureArrow);g.restore();
 }
 function showPhase(p){phase=p;pushSurface.hidden=p!=='ready';layer.dataset.phase=p;layer.dataset.view=view;reset.hidden=p!=='ready'&&(p!=='done'||view==='mobile');action.hidden=['done','page','turn','scrub','retract'].includes(p)||(view==='desktop'&&p==='cascade');action.disabled=p!=='ready';action.textContent=p==='ready'?'推第一塊':p==='turn'?'末頁正在翻起':p==='cascade'?'骨牌依次倒下':'翻過末頁';
 hint.textContent={page:view==='mobile'?'從末頁下緣向上滑':'把右頁向左翻',turn:'保留原來的紙邊',ready:'沿箭頭向右推，也可輕點第一塊',cascade:'骨牌依次倒下…',done:''}[p]}
