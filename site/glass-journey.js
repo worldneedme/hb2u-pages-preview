@@ -630,19 +630,22 @@ turnCue.id='letter-rotate-label';room.append(turnCue);
 const gestureArrowPath='M-11 5C-9-6-2-8 10-2M4-7 10-2 3 1';
 const sharedGestureArrow=new Path2D(gestureArrowPath);
 const gestureArrow=(angle,cls='')=>'<svg class="'+cls+'" viewBox="-13 -13 26 26" aria-hidden="true" focusable="false"><path d="'+gestureArrowPath+'" transform="rotate('+angle+')" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const envelopeUpCue=document.createElement('span');
-envelopeUpCue.className='envelope-up-cue';envelopeUpCue.setAttribute('aria-hidden','true');
-envelopeUpCue.innerHTML=gestureArrow(-90)+'<span>向上滑開信封</span>';
-finale.append(envelopeUpCue);
+const envelopeTapCue=document.createElement('button');
+envelopeTapCue.type='button';envelopeTapCue.className='envelope-tap-cue';
+envelopeTapCue.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M8.9 13.1V6.7a1.55 1.55 0 0 1 3.1 0v5.1l.9-.4a1.65 1.65 0 0 1 2.15.7l.55-.18a1.6 1.6 0 0 1 1.9.82 1.5 1.5 0 0 1 2.05 1.4v1.22a5.1 5.1 0 0 1-5.1 5.1h-1.2c-1.25 0-2.43-.48-3.31-1.35L6.2 15.4a1.55 1.55 0 0 1 2.15-2.23l.55.54Z"/><path d="M5.1 6.1 3.7 5.4M7 3.7 6.5 2.3M14.5 4.2l1.05-.95"/></svg><span>輕觸開信封</span>';
+finale.append(envelopeTapCue);
 bookMotionStyle.textContent+=`
-.envelope-up-cue{display:none;pointer-events:none}
-.room[data-calendar][data-journey="closed-letter"] .envelope-up-cue{
+.envelope-tap-cue{display:none}
+.room[data-calendar][data-journey="closed-letter"] .envelope-tap-cue{
  display:inline-flex;position:absolute;align-items:center;gap:4px;left:50%;translate:-50% 0;
  /* Closed envelope: 53% of its height lies below its seal anchor. */
  top:calc(var(--seal-y) + min(24.66vw,145px) + 14px);z-index:6;
- font:500 12px/1.3 system-ui,sans-serif;color:#e9dec5;white-space:nowrap;
+ min-height:44px;padding:0 10px;box-sizing:border-box;border:0;border-radius:8px;background:none;
+ font:500 12px/1.3 system-ui,sans-serif;color:#e9dec5;white-space:nowrap;pointer-events:auto;cursor:pointer;touch-action:manipulation;
 }
-.envelope-up-cue svg{width:20px;height:20px;color:#f5dfad}
+.envelope-tap-cue svg{width:20px;height:20px;flex:none;color:#f5dfad}
+.envelope-tap-cue:focus-visible{outline:1px solid #f5dfad;outline-offset:1px}
+.room[data-calendar][data-journey="closed-letter"] #status{display:none}
 .room[data-calendar][data-journey="closed-letter"] .letter-envelope,
 .room[data-calendar][data-journey="closed-letter"] .date-seal{
  touch-action:none;pointer-events:auto;
@@ -658,7 +661,7 @@ bookMotionStyle.textContent+=`
 }
 .room[data-calendar] .letter-finale[data-open=true] .date-seal{
  transform-origin:center;
- transform:translate(var(--seal-shift,0px),var(--seal-lift,0px)) rotate(var(--seal-roll,0deg));
+ transform:translateY(var(--seal-lift,0px));
  overflow:visible;scale:1;
 }
 .room[data-calendar][data-book=true] .year-nav .year-next[data-vertical-turn]{
@@ -1838,8 +1841,10 @@ function openLetter(){
  setStage('open-letter');replay.focus({preventScroll:true});
 }
 seal.addEventListener('click',openLetter);
+envelopeTapCue.addEventListener('click',openLetter);
 let envelopeGrip=null;
 const envelopeSurface=finale.querySelector('.letter-envelope');
+envelopeSurface.addEventListener('click',()=>{if(isCalendar())openLetter();});
 function clearEnvelopeGrip(){envelopeGrip=null;}
 room.addEventListener('pointerdown',event=>{
  if(!isCalendar()||stage!=='closed-letter'||!event.isPrimary||event.pointerType!=='touch'||
@@ -1874,7 +1879,7 @@ function drawEnvelopeOpening(t){
  const envelopeWidth=Math.min(w*.79,490), middle=worldPose(1).y;
  const visual=window.visualViewport;
  const visible=visual?Math.min(h,visual.height+visual.offsetTop-sealRoomTop):h;
- const sealDrop=Math.max(0,mobileSeal?visible-sealSafeBottom-4-sealR*1.14-middle:
+ const sealDrop=Math.max(0,mobileSeal?visible-sealSafeBottom-4-sealR-middle:
   Math.min(envelopeWidth*.235,h*.91-middle-sealR));
  if(at>=.57&&letterFoley===0){hbdSound.hit('page');letterFoley=1;}
  if(at>=.73&&letterFoley===1){if(!reduced)hbdSound.hit('extract');letterFoley=2;}
