@@ -41,7 +41,7 @@ jobs:
           assert site.is_dir() and not site.is_symlink(), 'Expected real site/ directory'
           approved = set('''index.html full.html carousel-preview.html robots.txt
           glass-journey.js gift-profile.js bridge-canvas.js gymnase-whiteout.js
-          motion-sprite.webp assets/mimas-cassini.jpg
+          motion-sprite.webp assets/mimas-cassini.jpg assets/carousel-turn.webp
           great-vibes.woff2 playfair.woff2 domino-fonts-OFL.txt
           carousel-vinish.js carousel-model-cache.js carousel-musicbox.glb carousel-cutout.webp carousel-rotor.webp carousel-model-ATTRIBUTION.txt carousel-three-LICENSE.txt
           review-three/three.core.min.js review-three/three.module.min.js
@@ -135,7 +135,7 @@ jobs:
           verify_project(current)
           canonical = current.get('canonical_deployment') or {}
           baseline = '97b75a711a7367949747e169c6c7d7ea436f8a57'
-          accepted = {baseline, os.environ['GITHUB_SHA']}
+          accepted = {baseline, os.environ['GITHUB_SHA'], '27f9845aa50a96daff54ce6d205ab117f6317b10'}  # Last independently verified V4 release before the new asset was staged.
           # A subsequent valid push may use its explicitly trusted previous GitHub commit.
           prev = os.environ.get('HB2U_PREVIOUS_GITHUB_SHA', '')
           if re.fullmatch(r'[0-9a-f]{40}', prev) and prev != '0' * 40:
