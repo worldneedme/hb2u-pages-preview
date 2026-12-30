@@ -568,6 +568,7 @@ if(document.fonts)queueMicrotask(()=>{
   const metrics=ink.measureText(letterRecipient.textContent);
   const ratio=Math.max(metrics.width,metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight)/100+.12;
   letterRecipient.style.setProperty('--letter-name-run',String(Math.max(1,ratio)));
+  postcard.style.setProperty('--dedication-name-run',String(Math.max(1,ratio)));
  }).catch(()=>{});
 });
 const years=document.createElement('div');years.className='postcard-years';years.hidden=true;
@@ -966,33 +967,58 @@ sceneCuePalette.textContent=`
 document.head.append(sceneCuePalette);
 const giltType=document.createElement('style');
 giltType.textContent=`
+/* Burnished foil seated in paper fibres: keep the darkest gold as the
+   readable body; the light edge is smaller than a stroke, never a badge. */
+.room .postcard-copy{isolation:isolate}
+.room .postcard-letter:not(.reading-years) .postcard-copy::before{
+ content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 48%,#efcd8247 0%,#e9c6821c 38%,transparent 72%);
+}
+.room .postcard-letter[lang=zh-Hant] .postcard-copy p{
+ font-family:'HB2U Traditional Kai','HB2U Traditional Kai Supplement','Noto Serif TC','Songti TC',serif;
+ font-weight:500;letter-spacing:.036em;
+}
+.room .reading-years .dedication-page .year-left-label{
+ display:flex;align-items:baseline;gap:.32em;max-width:57%;
+ white-space:normal;overflow:visible;text-overflow:clip;letter-spacing:0;
+}
+.gilt-dedication-prefix{flex:none;font-family:'HB2U Traditional Kai','Noto Serif TC',serif}
+.gilt-dedication-name{
+ display:block;min-inline-size:0;max-inline-size:100%;
+ font:400 min(clamp(16px,6.1cqw,26px),max(14px,calc(47cqw / var(--dedication-name-run,1))))/1.15 'Great Vibes',Georgia,serif;
+ font-kerning:normal;letter-spacing:0;overflow-wrap:anywhere;
+ padding:.03em .18em .12em;margin:-.14em 0 -.12em -.06em;
+}
 .room .postcard-copy :is(.postcard-eyebrow,.postcard-date,.letter-recipient,p),
-.room .reading-years .dedication-page :is(.year-left-label,.year-left-note){color:#624418}
+.room .reading-years .dedication-page :is(.gilt-dedication-prefix,.gilt-dedication-name,.year-left-note){color:#5c3c19}
 .room .reading-years .dedication-page .year-left-age{color:#64461e}
 @supports ((background-clip:text) or (-webkit-background-clip:text)){
  .room .postcard-copy :is(.postcard-eyebrow,.postcard-date,.letter-recipient,p),
- .room .reading-years .dedication-page :is(.year-left-label,.year-left-note){
-  --gilt-dark:#4d3316;--gilt-mid:#694415;--gilt-light:#84591f;
-  background-image:linear-gradient(108deg,var(--gilt-dark) 8%,var(--gilt-mid) 35%,var(--gilt-light) 48%,var(--gilt-mid) 54%,var(--gilt-dark) 76%);
-  background-size:155% 100%;background-position:38% 50%;
+ .room .reading-years .dedication-page :is(.gilt-dedication-prefix,.gilt-dedication-name,.year-left-note){
+  --gilt-deep:#4b2d12;--gilt-body:#684318;--gilt-edge:#80571e;
+  background-image:linear-gradient(112deg,var(--gilt-deep) 8%,var(--gilt-body) 34%,var(--gilt-edge) 47%,var(--gilt-body) 58%,var(--gilt-deep) 80%);
+  background-size:144% 100%;background-position:42% 52%;
   background-clip:text;-webkit-background-clip:text;color:transparent;
+  filter:drop-shadow(0 .45px 0 #fff2d09c) drop-shadow(0 -.22px .12px #50331160);
  }
- /* More pronounced gold only on the two titles, never a moving reflection on small copy. */
- .room .postcard-copy .letter-recipient,.room .reading-years .dedication-page .year-left-label{
-  --gilt-light:#956323;--gilt-mid:#724a1a;
+ .room .postcard-copy .letter-recipient,.room .reading-years .dedication-page .gilt-dedication-name{
+  --gilt-deep:#4a2c10;--gilt-body:#724819;--gilt-edge:#a87730;
+  background-image:linear-gradient(102deg,var(--gilt-deep) 6%,var(--gilt-body) 31%,var(--gilt-edge) 48%,#9a6427 49%,var(--gilt-body) 61%,var(--gilt-deep) 82%);
+  filter:drop-shadow(0 .53px 0 #fff0cbbf) drop-shadow(0 -.28px .16px #4c301580);
  }
  @media(prefers-reduced-motion:no-preference){
   .room[data-landing=letter-ready] .postcard-letter:not(.reading-years) .letter-recipient,
-  .room .reading-years>.book-hinge>.dedication-page .year-left-label{animation:gilt-pass 2.4s .22s ease-out both}
-  @keyframes gilt-pass{from{background-position:100% 50%}to{background-position:38% 50%}}
+  .room .reading-years>.book-hinge>.dedication-page .gilt-dedication-name{animation:gilt-settle 1.85s .16s ease-out both}
+  @keyframes gilt-settle{from{background-position:97% 52%}to{background-position:42% 52%}}
  }
  @media(forced-colors:active){
   .room .postcard-copy :is(.postcard-eyebrow,.postcard-date,.letter-recipient,p),
-  .room .reading-years .dedication-page :is(.year-left-label,.year-left-note){background:none;color:CanvasText;animation:none}
+  .room .reading-years .dedication-page :is(.gilt-dedication-prefix,.gilt-dedication-name,.year-left-note){background:none;color:CanvasText;filter:none;animation:none}
+  .room .postcard-copy::before{display:none}
  }
  @media print{
   .room .postcard-copy :is(.postcard-eyebrow,.postcard-date,.letter-recipient,p),
-  .room .reading-years .dedication-page :is(.year-left-label,.year-left-note){background:none;color:#4d3316;animation:none}
+  .room .reading-years .dedication-page :is(.gilt-dedication-prefix,.gilt-dedication-name,.year-left-note){background:none;color:#4d3316;filter:none;animation:none}
  }
 }
 .room[data-calendar][data-book=true]:not([data-domino-active]) .book-wind button:not(.book-wind-test){
@@ -1779,7 +1805,15 @@ function sealForAge(y){
 }
 function fillPersonalPage(el,y){
  const d=yearLabels(y);
- el.querySelector('.year-left-label').textContent=d.dedication;
+ const heading=el.querySelector('.year-left-label');
+ if(heading.textContent!==d.dedication||d.dedication&&!heading.firstElementChild){
+  heading.replaceChildren();
+  if(d.dedication){
+   const lead=document.createElement('span');lead.className='gilt-dedication-prefix';lead.textContent='致 ';
+   const name=document.createElement('bdi');name.className='gilt-dedication-name';name.lang='en';name.dir='ltr';name.textContent=d.dedication.slice(2);
+   heading.append(lead,name);
+  }
+ }
  el.querySelector('.year-left-number').innerHTML=sealForAge(y);
  el.querySelector('.year-left-age').innerHTML=yearHeading(y);
  const n=el.querySelector('.year-left-note');const stanza=['願你問了好多個為什麼，還有人願意慢慢聽。','願喜歡的日子不只在假期，也在某個平常的星期二。'].includes(d.note);n.textContent=stanza?d.note.replace('，','，\n'):d.note;n.hidden=!d.note;
