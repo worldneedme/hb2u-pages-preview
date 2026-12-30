@@ -3869,7 +3869,7 @@ function _makeRecipientPennant(raw){
  ctx.restore();
  return {art,name};
 }
-async function Mv({shell:i,snap:e,reduce:t,motion:n=!1,pitch:s=.56,onTurn:r,musicBeat,recipientName}){let{exact:a,ground:o,ink:c,box:l,w:h,h:u}=e,d=l.w,p=3.42,g=p*l.h/l.w,_=h,m=u,f=!1,T=0,E=null,M=null,R=null,w=!1,I=!1,N=!1,S=$a(s),y=n?S:.56,P=null,z=null,H=0,X=!1,Z=p/d,V=new Nn(-2,2,2,-2,.03,32),ee=new Ps,k=new Vt;ee.add(k);let re=new Image;re.alt="",re.src=h_;let ue=()=>re.decode().then(()=>!0,()=>!1),me={bo:null,im:null,flat:null};wl(o),wl(a,{z:2}),i.append(o,a),i.dataset.modelStage="board";
+async function Mv({shell:i,snap:e,reduce:t,motion:n=!1,pitch:s=.56,onTurn:r,musicBeat,recipientName,mobileVisual=false}){let{exact:a,ground:o,ink:c,box:l,w:h,h:u}=e,d=l.w,p=3.42,g=p*l.h/l.w,_=h,m=u,f=!1,T=0,E=null,M=null,R=null,w=!1,I=!1,N=!1,S=$a(s),y=n?S:.56,P=null,z=null,H=0,X=!1,Z=p/d,V=new Nn(-2,2,2,-2,.03,32),ee=new Ps,k=new Vt;ee.add(k);let re=new Image;re.alt="",re.src=h_;let ue=()=>re.decode().then(()=>!0,()=>!1),me={bo:null,im:null,flat:null};wl(o),wl(a,{z:2}),i.append(o,a),i.dataset.modelStage="board";
 const pennant=_makeRecipientPennant(recipientName);let clothMesh=null,pennantClock=0,pennantPose=-1;
  const clothMotion=[0,0,0];
  // Tension starts at the pole. A slower lifting ripple and a smaller
@@ -3977,7 +3977,7 @@ function _wellOpening(pose){
 }
 let endingSurface=null;
 function resizeEndingCanvas(renderer,width,height){
- const ratio=Math.min(devicePixelRatio||1,2.25,Math.sqrt(180e4/(width*height)));
+ const ratio=Math.min(devicePixelRatio||1,mobileVisual?2.65:2.25,Math.sqrt((mobileVisual?220e4:180e4)/(width*height)));
  const px=Math.round(width*ratio),py=Math.round(height*ratio);
  if(endingSurface?.renderer===renderer&&endingSurface.px===px&&endingSurface.py===py)return;
  endingSurface={renderer,px,py};
@@ -4032,10 +4032,11 @@ if(all(greaterThanEqual(cell,vec2(0.)))&&all(lessThan(cell,vec2(11.,9.)))&&all(l
    const wave=center?Ja((pose-.115)/.075)*(1-Ja((pose-.19)/.028)):
     Ja((radius-(near-.20))/.138)*(1-Ja((radius-(near-.062))/.055))*Ja((pose-.18)/.10);
    const seated=c.rim?.86*Ja((radius-(near-.108))/.15)*Ja((pose-.48)/.38):0;
-   const lean=Math.max(wave,seated),active=lean>.0007;
+   const early=mobileVisual&&near<.49?Ja((pose-.06)/.095)*(1-Ja((pose-.29)/.27))*(1-near*.72):0;
+   const lean=Math.max(wave,seated,early),active=lean>.0007;
    if(c.active!==active){changes=true;c.active=active;c.tile.visible=c.bed.visible=active;}
    if(!active)continue;count++;
-   const angle=-c.dir*(center?.22:.34)*lean,cs=Math.cos(angle),sn=Math.sin(angle),off=-c.dir*(c.axis===0?c.w:c.h)/2;
+   const angle=-c.dir*(mobileVisual?.64:center?.22:.34)*lean,cs=Math.cos(angle),sn=Math.sin(angle),off=-c.dir*(c.axis===0?c.w:c.h)/2;
    c.cs=cs;c.sn=sn;c.x=c.cx+(c.axis===0?off*(cs-1):0);c.z=c.cz+(c.axis===1?off*(cs-1):0);
    c.y=off*sn+.002*lean;
    c.tile.position.set(c.x,c.y,c.z);c.tile.rotation.set(-Math.PI/2-(c.axis===1?angle:0),0,c.axis===0?angle:0,'ZYX');
@@ -4145,7 +4146,7 @@ Object.assign(poster.style,{position:"absolute",objectFit:"contain",pointerEvent
  ze($,ie,planeY);q.position.y=planeY;
  setPlateHole(maxX*open,maxY*open);
  setTileHinges($);
- if(R){R.scale.setScalar(_modelScale);R.position.y=rise;R.visible=$>.19;}
+ if(R){R.scale.setScalar(_modelScale);R.position.y=rise;R.visible=$>(mobileVisual?.28:.19);}
  if(E)E.rotation.y=ir.degToRad(-20)+Ne;
  if(clothMesh){
   clothMesh.position.y=1.221+rise;
