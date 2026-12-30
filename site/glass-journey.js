@@ -1922,7 +1922,8 @@ calBinding.innerHTML=calendarBindingX.map(x=>'<svg style="left:'+x*100+'%" viewB
 const calTurn=document.createElement('div'),calShadow=document.createElement('div'),calLeaf=document.createElement('div');
 calTurn.className='cal-turn';calShadow.className='cal-base-shadow';calLeaf.className='cal-leaf';
 calLeaf.innerHTML='<div class="cal-face cal-face-front"><div class="cal-leaf-ink"></div>'+calendarHoles()+'<i class="cal-light"></i></div><div class="cal-face cal-face-back">'+calendarHoles()+'<i class="cal-light"></i></div>';
-calTurn.append(calLeaf);
+const calWindMesh=document.createElement('div');calWindMesh.className='cal-wind-mesh';calWindMesh.hidden=true;
+calTurn.append(calLeaf,calWindMesh);
 for(const n of [calTurn,calShadow]){n.hidden=true;n.setAttribute('aria-hidden','true');}
 postcard.append(calHoles,calShadow,calTurn,calBinding);
 bookMotionStyle.textContent+=`
@@ -1945,9 +1946,64 @@ bookMotionStyle.textContent+=`
 .cal-face::after{content:"";position:absolute;inset:auto 0 0;height:1px;background:#9f87645c;z-index:3}
 .cal-face-back::after{inset:0 0 auto}
 .cal-base-shadow{background:linear-gradient(180deg,#392817d4,#48372160 30%,transparent 84%);opacity:0}
+.cal-turn[data-flex-paper] .cal-leaf{visibility:hidden}
+.cal-wind-mesh{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}
+.cal-wind-mesh[hidden]{display:none}
+.cal-wind-band{position:absolute;inset:0 0 auto;height:var(--gust-band-h);overflow:hidden;transform-origin:50% 0;will-change:transform;background:#eddfc3}
+.cal-wind-ink{position:absolute;inset:var(--gust-ink-y) 0 auto;height:var(--gust-paper-h)}
+.cal-wind-band[data-face=back]{background:#ecdec4}
+.cal-wind-band[data-face=back] .cal-wind-ink{visibility:hidden}
+.cal-wind-band[data-face=back]::before{content:'';position:absolute;inset:var(--gust-ink-y) 0 auto;height:var(--gust-paper-h);background:linear-gradient(106deg,#e4d3b7,#f0e3cb 52%,#e7d8be)}
+.cal-wind-band::after{content:'';position:absolute;inset:0;background:#533721;opacity:var(--gust-shade,0);pointer-events:none}
+.cal-wind-band:first-child{border-radius:2px 2px 0 0}
+.cal-wind-band:last-child{border-radius:0 0 4px 4px}
+.cal-wind-band:last-child .cal-wind-ink::after{content:'';position:absolute;inset:auto 0 0;height:1px;background:#a18968a6}
+
 `;
 const calLeafInk=calLeaf.querySelector('.cal-leaf-ink'),calBack=calLeaf.querySelector('.cal-face-back');
 const preparedCalendarFaces=new Map();
+const gustBands=[];
+let gustLeafSerial=0;
+function windLeaf(clone){
+ const count=6,paperH=Math.max(1,postcard.offsetHeight),dy=paperH/count,phase=(gustLeafSerial++%5)*.73;
+ if(!gustBands.length)for(let i=0;i<count;i++){
+  const band=document.createElement('div'),ink=document.createElement('div');
+  band.className='cal-wind-band';ink.className='cal-wind-ink';
+  band.append(ink);calWindMesh.append(band);gustBands.push({band,ink});
+ }
+ for(let i=0;i<count;i++){
+  const {band,ink}=gustBands[i],sheet=clone.cloneNode(true);
+  // The first two bands carry lettering; only overlapping bands retain artwork.
+  if(i/count>=.31)sheet.querySelector('.year-left')?.remove();
+  if((i+1)/count<.31)sheet.querySelector('.zodiac-art')?.remove();
+  if(i===0)sheet.insertAdjacentHTML('beforeend',calendarHoles());
+  ink.replaceChildren(sheet);
+  band.style.setProperty('--gust-band-h',((i===count-1)?dy:dy+.85)+'px');
+  band.style.setProperty('--gust-paper-h',paperH+'px');
+  band.style.setProperty('--gust-ink-y',(-i*dy)+'px');
+ }
+ calTurn.setAttribute('data-flex-paper','');calWindMesh.hidden=false;
+ return function flex(u){
+  const a=u*Math.PI,env=Math.pow(Math.sin(a),.86),rot0=a;
+  // A gust reaches the free edge first. Its curl then travels back toward
+  // the rings, with a small phase variation from one sheet to the next.
+  let y=calendarBindingY*(1-Math.cos(rot0)),z=-calendarBindingY*Math.sin(rot0);
+  const tail=1-smooth((u-.75)/.23);
+  for(let i=0;i<count;i++){
+   const {band}=gustBands[i],v=i/(count-1),v2=(i+1)/(count-1);
+   const curl=(1.40-2.31*u)*Math.pow(v,1.35);
+   const ripple=.29*v*Math.sin(Math.PI*2*(1.25*u-.61*v)+phase);
+   const theta=a+env*(curl+ripple);
+   const sway=v=>env*v*v*7.1*Math.sin(Math.PI*2*(1.15*u-.43*v)+phase);
+   const x=sway(v),shear=Math.atan2(sway(v2)-x,dy);
+   band.style.transform='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,'+z.toFixed(2)+'px) rotateX('+theta.toFixed(5)+'rad) skewX('+shear.toFixed(5)+'rad)';
+   const side=Math.cos(theta)<0?'back':'front';if(band.dataset.face!==side)band.dataset.face=side;
+   band.style.opacity=String(tail);
+   band.style.setProperty('--gust-shade',(env*(.06+.12*v)*(.55+.45*Math.abs(Math.sin(theta)))).toFixed(3));
+   y+=dy*Math.cos(theta);z+=dy*Math.sin(theta);
+  }
+ };
+}
 function buildCalendarFace(moving){
  const print=document.createElement('div');print.className='cal-front-print';
  const identity=yearLeft.cloneNode(true);identity.removeAttribute('hidden');identity.querySelector('.turned-left-shadow')?.remove();fillPersonalPage(identity,moving);
@@ -1971,14 +2027,17 @@ function stageNextCalendarFaces(y,token){
  if(typeof requestIdleCallback==='function')requestIdleCallback(prepare,{timeout:120});
  else setTimeout(prepare,40);
 }
-function prepareCalendar(delta,old,target,deferArt=false){
- const moving=delta>0?old:target;
- calLeafInk.replaceChildren(preparedCalendarFaces.get(moving)||buildCalendarFace(moving));
+function prepareCalendar(delta,old,target,deferArt=false,gust=false){
+ const moving=delta>0?old:target,print=preparedCalendarFaces.get(moving)||buildCalendarFace(moving);
+ const flex=gust?windLeaf(print):null;
+ if(!flex){calTurn.removeAttribute('data-flex-paper');calWindMesh.hidden=true;}
+ calLeafInk.replaceChildren(print);
  preparedCalendarFaces.clear();
  if(delta>0){paintPrint(target,deferArt);paintYearLabel(target);}
  const paint=p=>{
   const u=delta>0?clamp(p):1-clamp(p), lift=Math.sin(Math.PI*u);
   calLeaf.style.transform='rotateX('+(180*u)+'deg)';
+  if(flex)flex(u);
   calLeaf.style.setProperty('--leaf-shade',String(.43*lift));
   // Retire the back only after crossing the rings; reverse is the exact same path.
   const exit=1-smooth((u-.70)/.24);
@@ -1989,7 +2048,7 @@ function prepareCalendar(delta,old,target,deferArt=false){
  calTurn.hidden=calShadow.hidden=false;
  return paint;
 }
-function resetCalendar(){calTurn.hidden=calShadow.hidden=true;}
+function resetCalendar(){calTurn.hidden=calShadow.hidden=calWindMesh.hidden=true;calTurn.removeAttribute('data-flex-paper');}
 function animateCalendar(paint,from,to,ms,token,begun=null,slope=0){
  // Cubic Hermite: match the release direction, then arrive with zero velocity.
  const a=Math.min(1.7,Math.max(0,slope));
@@ -2111,7 +2170,7 @@ async function runTurn(delta,pageDuration=turnMs,windOrigin=null,holdOrigin=null
  }else hbdSound.paperTurn(delta,reduced?125:pageDuration);
  if(!reduced){
   if(isCalendar()){
-   const paint=prepareCalendar(delta,old,target,liveWind);if(liveWind)setTimeout(()=>{if(token===bookToken)void readyPrint(target);},32);if(windOrigin&&!auditHeld)stageNextCalendarFaces(target,token);await animateCalendar(paint,0,1,pageDuration,token,windOrigin?performance.now():null);
+   const paint=prepareCalendar(delta,old,target,liveWind,Boolean(windOrigin));if(liveWind)setTimeout(()=>{if(token===bookToken)void readyPrint(target);},32);if(windOrigin&&!auditHeld)stageNextCalendarFaces(target,token);await animateCalendar(paint,0,1,pageDuration,token,windOrigin?performance.now():null);
   }else if(narrowBook.matches){
    const panel=years.querySelector('.zodiac-art'), outgoing=panel.cloneNode(true);
    outgoing.classList.add('portrait-leaf');outgoing.setAttribute('aria-hidden','true');
