@@ -1303,6 +1303,7 @@ function windMark(stage,t=performance.now()){
  windUI.dataset.windDiagnostics=JSON.stringify(windTimeline);
 }
 let burstStart=null,windNotBefore=0,windSettledAt=-Infinity,windEchoUntil=-Infinity;
+let calendarWindFlight=null,waitForFreshExhale=false;
 let micTicket=0,micStream=null,micContext=null,micRaf=0,micMode='idle',windAuditRaf=0,auditHeld=false,windPauseUntil=0,windLastSample=-Infinity;
 let nativeMicPending=false,micOwnsContext=false,micGraph=[],captureSessionRestore=null,micPromptTimer=0;
 const calendarInputTracks=new Set();
@@ -1378,7 +1379,7 @@ function finishMic(msg=''){
  for(const node of micGraph)try{node.disconnect();}catch{}micGraph=[];
  if(hadMic)windMark('mic-released');
  if(micOwnsContext)micContext?.close().catch(()=>{});micOwnsContext=false;micContext=null;micMode='idle';windLastSample=-Infinity;burstStart=null;windNotBefore=0;windSettledAt=-Infinity;
- resetPuff();restoreCaptureSession();windEchoUntil=-Infinity;hbdSound.stopBreathPaper();setWindMessage(msg);syncWind();
+ resetPuff();waitForFreshExhale=false;restoreCaptureSession();windEchoUntil=-Infinity;hbdSound.stopBreathPaper();setWindMessage(msg);syncWind();
  if(hadMic){
   hbdSound.noteCaptureRelease();
   // A deliberate stop before the end still restores ordinary paper sounds.
@@ -1400,7 +1401,7 @@ function windAdvance(t){
  const fresh=freshBookWind(t),coasting=micMode==='active'&&isCalendar()&&windPages>0&&t<windTailAt;
  // Retain acceleration through short dips but never start a page on stale input.
  if(!fresh&&!coasting){if(t-windLastSample>220){burstStart=null;windNotBefore=0;}return;}
- if(!bookMode||viewPending||drag||queuedTurns.length||pageHold||t<windPauseUntil||dominoShown){burstStart=null;return;}
+ if(!bookMode||viewPending||drag||queuedTurns.length||pageHold||t<windPauseUntil||dominoShown||waitForFreshExhale){burstStart=null;return;}
  burstStart??=t;
  if(turning||t<windNotBefore||(!auditHeld&&!coasting&&windLastSample<=windSettledAt))return;
  // A confirmed short puff reserves eleven leaves. Further continuous turns need fresh air.
@@ -1411,7 +1412,20 @@ function windAdvance(t){
  for(let i=1;i<=(isCalendar()?6:4);i++)warmPrint(nowYear+i);
  void runTurn(1,duration,{burst:burstStart,reserved:coasting?windPuffAt:null});
 }
-function manualWindPause(){if(micMode==='pending')finishMic();resetPuff();windPauseUntil=performance.now()+300;}
+function manualWindPause(){
+ if(micMode==='pending')finishMic();
+ resetPuff();windPauseUntil=performance.now()+230;
+ if(isCalendar()&&(micMode==='active'||auditHeld)){
+  // A hand always owns the paper. Never spend a queued puff when the finger is down.
+  waitForFreshExhale=micMode==='active';windLastSample=-Infinity;burstStart=null;windNotBefore=0;
+  if(auditHeld)stopWindTest();
+  hbdSound.stopBreathPaper();
+  windMark('manual-hold');
+ }
+}
+function handOwnsCalendar(t){
+ return isCalendar()&&(Boolean(drag?.cal)||turning&&!calendarWindFlight||t<windPauseUntil);
+}
 function breathPeriodicity(signal,rate){
  let best=0;
  // Compare several pitch periods, not adjacent samples (ordinary wind is locally correlated).
@@ -1600,11 +1614,17 @@ windButton.addEventListener('click',async event=>{
     const v=breathFeature(signal,spectrum,context.sampleRate,analyser.fftSize,hasSpectrum);
     if(t>=windEchoUntil){
      if(v.rms>=.0012)heardSignalAt=t;
-     if(gate.sample(v,t)){windQuietSince=null;markAir(t);}
-     else if(gate.quietInput(v)){
-      windQuietSince??=t;
-      if(t-windQuietSince>=175)windPuffReady=true;
-     }else windQuietSince=null;
+     if(handOwnsCalendar(t)){windQuietSince=null;}
+     else{
+      const air=gate.sample(v,t);
+      if(air){
+       windQuietSince=null;
+       if(!waitForFreshExhale)markAir(t);
+      }else if(gate.quietInput(v)){
+       windQuietSince??=t;
+       if(t-windQuietSince>=175){windPuffReady=true;waitForFreshExhale=false;}
+      }else windQuietSince=null;
+     }
     }
     const active=t-windLastSample<=94,ready=gate.ready();
     if(ready&&!wasReady){wasReady=true;windMark('ready',t);}
@@ -2265,7 +2285,15 @@ async function runTurn(delta,pageDuration=turnMs,windOrigin=null,holdOrigin=null
  }else hbdSound.paperTurn(delta,reduced?125:pageDuration);
  if(!reduced){
   if(isCalendar()){
-   const paint=prepareCalendar(delta,old,target,true,Boolean(windOrigin));if(liveWind)setTimeout(()=>{if(token===bookToken)void readyPrint(target);},32);if(windOrigin&&!auditHeld)stageNextCalendarFaces(target,token);await animateCalendar(paint,0,1,pageDuration,token,windOrigin?performance.now():null,windOrigin?.45:0);
+   const paint=prepareCalendar(delta,old,target,true,Boolean(windOrigin));
+   if(liveWind)setTimeout(()=>{if(token===bookToken)void readyPrint(target);},32);
+   if(windOrigin&&!auditHeld)stageNextCalendarFaces(target,token);
+   if(windOrigin){
+    const flight={old,target,token,paint,progress:0};calendarWindFlight=flight;
+    await animateCalendar(u=>{flight.progress=u;paint(u);},0,1,pageDuration,token,performance.now(),.45);
+    if(calendarWindFlight===flight)calendarWindFlight=null;
+    if(token!==bookToken)return;
+   }else await animateCalendar(paint,0,1,pageDuration,token);
   }else if(narrowBook.matches){
    const panel=years.querySelector('.zodiac-art'), outgoing=panel.cloneNode(true);
    outgoing.classList.add('portrait-leaf');outgoing.setAttribute('aria-hidden','true');
@@ -2283,7 +2311,7 @@ room.addEventListener('keydown',e=>{const keys=isCalendar()?['ArrowUp','ArrowDow
 // page follows the finger in screen space rather than in angular space.
 function phoneLeafProgress(g,dy){
  const h=g.paperHeight,depth=4300;
- const pull=Math.max(0,dy-8),entry=smooth(pull/21);
+ const pull=Math.max(0,dy-3),entry=smooth(pull/14);
  const solve=(y,ratio)=>{
   const a=ratio*y/depth;
   return Math.atan(a)+Math.acos(Math.max(-1,Math.min(1,ratio/Math.hypot(1,a))));
@@ -2297,12 +2325,12 @@ function phoneLeafProgress(g,dy){
  }
  const span=g.paperGrip;
  const ratio=1-pull/span;
- return entry*solve(span,Math.max(-.77,ratio))/Math.PI;
+ return entry*solve(span,Math.max(-.98,ratio))/Math.PI;
 }
 function phoneLeafIntent(g,e){
  const lift=g.y-e.clientY,side=Math.abs(g.x-e.clientX),distance=Math.abs(lift);
- if(distance<=side*1.2)return 0;
- const threshold=Math.min(64,Math.max(45,g.paperHeight*.12));
+ if(distance<=side*1.18)return 0;
+ const threshold=Math.min(60,Math.max(40,g.paperHeight*.108));
  if(distance>=threshold)return Math.sign(lift);
  const last=g.samples?.[0];
  return distance>=33&&last&&e.timeStamp-last.t<=110
@@ -2321,10 +2349,19 @@ function beginLeafDrag(e){
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,delta:corner?(corner===corners[0]?-1:1):0,corner:Boolean(corner),mobile,cal,finalReady,queuedOnly:turning,progress:0,onCue};
  if(cal){
   const b=postcard.getBoundingClientRect();
-  drag.paperHeight=b.height;drag.paperGrip=Math.max(b.height*.34,Math.min(b.height-calendarBindingY,e.clientY-b.top-calendarBindingY));
+  drag.paperHeight=b.height;drag.paperGrip=Math.max(64,Math.min(b.height-calendarBindingY,e.clientY-b.top-calendarBindingY));
   drag.samples=[{t:e.timeStamp,y:e.clientY}];
+  const active=calendarWindFlight;
+  if(active&&active.token===bookToken){
+   // Continue the actual bending sheet from its last rendered pose, not
+   // from the next year's start. The previous animation loses its token.
+   const current=active.progress;calendarWindFlight=null;queuedTurns=[];
+   Object.assign(drag,{handoff:true,handoffAt:current,progress:current,token:++bookToken,
+    old:active.old,target:active.target,delta:1,paint:active.paint,queuedOnly:false});
+  }
+  manualWindPause();
  }
- e.currentTarget.setPointerCapture(e.pointerId);
+ try{e.currentTarget.setPointerCapture(e.pointerId);}catch{}
 }
 function moveLeafDrag(e){
  const g=drag;if(!g||g.id!==e.pointerId||g.mobile)return;
@@ -2333,7 +2370,7 @@ function moveLeafDrag(e){
   g.samples.push({t:e.timeStamp,y:e.clientY});
   if(!g.paint){
    const lift=g.y-e.clientY,side=Math.abs(g.x-e.clientX);
-   g.delta=Math.abs(lift)>10&&Math.abs(lift)>side*1.2?Math.sign(lift):0;
+   g.delta=Math.abs(lift)>5&&Math.abs(lift)>side*1.2?Math.sign(lift):0;
   }
  }
  if(g.cal&&(!turnNav.hasAttribute('data-calendar-cue-done')||turnNav.hasAttribute('data-calendar-cue-landmark'))){
@@ -2343,7 +2380,7 @@ function moveLeafDrag(e){
  if(!g.delta||reduced||g.queuedOnly)return;
  const dx=(g.cal?g.y-e.clientY:g.x-e.clientX)*g.delta,dy=Math.abs(g.cal?g.x-e.clientX:g.y-e.clientY);
  if(!g.paint){
-  if(turning||dx<9||dy>dx*1.25)return;
+  if(turning||dx<(g.cal?6:9)||dy>dx*1.25)return;
   const target=nowYear+g.delta,coda=g.finalReady&&target===2027&&nowYear===2026;
   if(target<birthYear||target>2026&&!coda)return;
   if(coda){
@@ -2355,7 +2392,8 @@ function moveLeafDrag(e){
    g.old=nowYear;g.target=target;g.token=++bookToken;turning=true;activeTarget=target;if(g.cal)manualWindPause();g.paint=g.cal?prepareCalendar(g.delta,g.old,g.target):prepareLeaf(g.delta,g.old,g.target);
   }
  }
- const next=g.cal?phoneLeafProgress(g,dx):clamp(dx/Math.max(84,years.clientWidth*.72))*.91;
+ const next=g.handoff?clamp(g.handoffAt+dx/Math.max(126,g.paperGrip*.90)):
+  g.cal?phoneLeafProgress(g,dx):clamp(dx/Math.max(84,years.clientWidth*.72))*.91;
  if(g.cal){
   const t=performance.now(),prev=g.lastMove??t,dt=t-prev;
   if(dt>=6)g.leafSpeed=(next-g.progress)/dt;
@@ -2375,7 +2413,8 @@ async function endDrag(e,cancel=false){
  if(g.onCue&&(cancel||Math.hypot(g.x-e.clientX,g.y-e.clientY)>12))blockControlClick=yrNext;
  if(forward)settleCalendarCue();
  if(g.paint){
-  const advance=!cancel&&(g.cal?calendarRelease(g,e)===g.delta:g.progress>.23);
+  const advance=g.handoff?(direction===0?g.progress>=.48:direction===1):
+   !cancel&&(g.cal?direction===g.delta:g.progress>.23);
   if(g.coda){
    if(advance){launchDomino(g,e.isTrusted);return;}
    await podium.retract();turnNav.removeAttribute('data-calendar-cue-drag');finishTurn(g.old,g.token);return;
