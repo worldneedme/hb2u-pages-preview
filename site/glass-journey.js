@@ -288,6 +288,13 @@ function makeHbdSound({living=()=>true}={}){
   }catch{return 0;}
  }
  function stopBreathPaper(){stopVoices(breathVoices);}
+ function restorePlayback(){
+  if(!ac||off||quiet||document.hidden||!living())return;
+  // Safari can briefly suspend its output when the capture route is released.
+  if(ac.state==='suspended'||ac.state==='interrupted'){
+   try{void ac.resume().then(()=>{level();syncBookAudio();syncBox();},()=>{});}catch{}
+  }else{level();syncBookAudio();syncBox();}
+ }
  function paperTurn(dir,ms,gesture='turn'){
   if(!bookWanted||!can())return;
   const v=[.93,1.07,1.01,.87,1.12,.97,1.04][paperIndex++%7];
@@ -340,7 +347,7 @@ function makeHbdSound({living=()=>true}={}){
    case 'reveal':N(0,1.13,2220,1390,.143,1.45,.22);N(.08,.8,645,390,.075,.75,.06);break;
   }
  }
- return{unlock,resumeNeeded:()=>ac&&(ac.state==='suspended'||ac.state==='interrupted'),hit,wind,stopWind,stop,startMusicBox,musicBoxBeat,setBookAudio,paperTurn,paperLand,breathPaper,stopBreathPaper,captureContext:()=>ac,
+ return{unlock,resumeNeeded:()=>ac&&(ac.state==='suspended'||ac.state==='interrupted'),hit,wind,stopWind,stop,startMusicBox,musicBoxBeat,setBookAudio,paperTurn,paperLand,breathPaper,stopBreathPaper,restorePlayback,captureContext:()=>ac,
   setMuted(v){off=Boolean(v);if(off)suspendSceneAudio();else{level();syncBox();syncBookAudio();}},
   setQuiet(v){quiet=Boolean(v);if(quiet)suspendSceneAudio();else{level();syncBox();syncBookAudio();}}};
 }
@@ -394,7 +401,10 @@ const enter=new URLSearchParams(giftProfile?'':location.search), carry=enter.get
 const rawDemoName=new URLSearchParams(location.hash.slice(1)).get('demo-name')||'';
 const safeDemoName=[...rawDemoName.normalize('NFC').replace(/[^\p{Script=Latin}\p{Mark} '’.-]/gu,'').trim().replace(/\s+/g,' ')].slice(0,50).join('');
 const editedEnglishName=/\p{Script=Latin}/u.test(safeDemoName)?safeDemoName:'';
-const previewSalutation='Zoe Xia',previewBirthYear=1999;
+const previewSalutation='Zoe Xia',previewBirthDate='1999-12-30',previewBirthYear=Number(previewBirthDate.slice(0,4));
+// This designated preview's default date is explicitly approved for public display.
+// An alternate name or a personalized gift link cannot inherit the public birth date.
+const previewActiveBirthDate=editedEnglishName?null:previewBirthDate;
 const birthdayEnglishName=giftProfile?.englishName||editedEnglishName||previewSalutation;
 const embedded=enter.get('embedded')==='1'&&window.parent!==window;
 const jumpParam=enter.get('scene');
@@ -487,7 +497,7 @@ function drawPortableWhiteout(dt,unfold=1,visibility=1){
 const moonMarks=Array.from({length:28},()=>({x:(random()-.5)*2,y:(random()-.5)*2,r:.018+random()*.075,o:.055+random()*.13}));
 const clamp=(x)=>Math.max(0,Math.min(1,x));const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
 const finale=document.createElement('section');finale.className='letter-finale';finale.hidden=true;
-finale.innerHTML='<div class="letter-envelope" aria-hidden="true"><div class="paper-body"></div><div class="paper-interior"></div><i class="seal-seam" aria-hidden="true"></i><div class="paper-pocket"></div><div class="letter-flap"><span class="paper-face paper-outer"></span><span class="paper-face paper-lining"></span></div></div><button type="button" class="date-seal" aria-label="打開生日紀念封印" aria-expanded="false" disabled><svg aria-hidden="true" viewBox="0 0 100 100" class="seal-engraved"><defs><linearGradient id="seal9-silverFace" x1="0" y1="0" x2=".88" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f2f2f2"/><stop offset=".30" stop-color="#dfe1e4"/><stop offset=".56" stop-color="#c5c9cf"/><stop offset=".76" stop-color="#cdd0d4"/><stop offset="1" stop-color="#acb2ba"/></linearGradient><linearGradient id="seal9-silverBevel" x1=".25" y1="0" x2=".65" y2="1"><stop stop-color="#fbfbfa"/><stop offset=".36" stop-color="#d3d6da"/><stop offset=".38" stop-color="#abb2ba"/><stop offset=".77" stop-color="#b7bbc2"/><stop offset="1" stop-color="#7b838d"/></linearGradient><linearGradient id="seal9-millEdge" x1=".55" y1="0" x2=".66" y2="1"><stop stop-color="#e0e1e3"/><stop offset=".57" stop-color="#9198a1"/><stop offset=".81" stop-color="#4a5158"/><stop offset="1" stop-color="#737b85"/></linearGradient><radialGradient id="seal9-silverLight" cx=".26" cy=".14" r=".91"><stop stop-color="#fffdfa" stop-opacity=".4"/><stop offset=".66" stop-color="#e6e7e8" stop-opacity="0"/><stop offset="1" stop-color="#66707b" stop-opacity=".10"/></radialGradient><linearGradient id="seal9-goldBed" x1=".3" y1="0" x2=".62" y2="1"><stop stop-color="#523606"/><stop offset=".18" stop-color="#745016"/><stop offset=".50" stop-color="#aa7933"/><stop offset=".77" stop-color="#76501a"/><stop offset="1" stop-color="#644116"/></linearGradient><linearGradient id="seal9-antiqueStud" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#664619"/><stop offset=".45" stop-color="#9e6e2a"/><stop offset=".74" stop-color="#b28641"/><stop offset="1" stop-color="#664518"/></linearGradient><linearGradient id="seal9-silverCut" x1=".17" y1="0" x2=".75" y2="1"><stop stop-color="#535b63"/><stop offset=".29" stop-color="#737b85"/><stop offset=".62" stop-color="#8c949e"/><stop offset="1" stop-color="#6e7680"/></linearGradient><clipPath id="seal9-faceClip"><circle cx="50" cy="50" r="48.48"/></clipPath><filter id="seal9-engrave" x="-.12" y="-.22" width="1.24" height="1.44" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dx=".38" dy=".42" result="down"/><feComposite in="SourceAlpha" in2="down" operator="out" result="upper"/><feFlood flood-color="#24282b" flood-opacity=".65" result="inkDark"/><feComposite in="inkDark" in2="upper" operator="in" result="darkEtch"/><feOffset in="SourceAlpha" dx="-.22" dy="-.29" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out" result="lower"/><feFlood flood-color="#fff3d4" flood-opacity=".51" result="inkLight"/><feComposite in="inkLight" in2="lower" operator="in" result="lightEtch"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="darkEtch"/><feMergeNode in="lightEtch"/></feMerge></filter><filter id="seal9-engraveSilver" x="-.17" y="-.15" width="1.34" height="1.3" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dx=".45" dy=".55" result="down"/><feComposite in="SourceAlpha" in2="down" operator="out" result="upper"/><feFlood flood-color="#25292e" flood-opacity=".65" result="silverDark"/><feComposite in="silverDark" in2="upper" operator="in" result="darkEtch"/><feOffset in="SourceAlpha" dx="-.34" dy="-.40" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out" result="lower"/><feFlood flood-color="#e4e7eb" flood-opacity=".68" result="silverLight"/><feComposite in="silverLight" in2="lower" operator="in" result="lightEtch"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="darkEtch"/><feMergeNode in="lightEtch"/></feMerge></filter><path id="seal9-birth" d="M 15 50 A 35 35 0 0 1 85 50"/><path id="seal9-recipient" d="M 7.15 50 A 42.85 42.85 0 0 0 92.85 50"/></defs><circle cx="50" cy="50.72" r="49.1" fill="url(#seal9-millEdge)"/><circle cx="50" cy="50" r="49.15" fill="url(#seal9-silverBevel)"/><circle cx="50" cy="50" r="48.39" fill="url(#seal9-silverFace)"/><g clip-path="url(#seal9-faceClip)"><image x="0" y="0" width="100" height="100" href="data:image/webp;base64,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" opacity=".14" style="mix-blend-mode:soft-light"/><circle cx="50" cy="50" r="48.5" fill="url(#seal9-silverLight)"/></g><circle cx="50" cy="50" r="48.51" fill="none" stroke="#ffffff" stroke-opacity=".25" stroke-width=".17"/><g data-seal-rivets fill="url(#seal9-antiqueStud)" filter="url(#seal9-engrave)"><circle cx="50.0000" cy="5.0000" r=".61"/><circle cx="58.7791" cy="5.8647" r=".61"/><circle cx="67.2208" cy="8.4254" r=".61"/><circle cx="75.0007" cy="12.5839" r=".61"/><circle cx="81.8198" cy="18.1802" r=".61"/><circle cx="87.4161" cy="24.9993" r=".61"/><circle cx="91.5746" cy="32.7792" r=".61"/><circle cx="94.1353" cy="41.2209" r=".61"/><circle cx="95.0000" cy="50.0000" r=".61"/><circle cx="94.1353" cy="58.7791" r=".61"/><circle cx="91.5746" cy="67.2208" r=".61"/><circle cx="87.4161" cy="75.0007" r=".61"/><circle cx="81.8198" cy="81.8198" r=".61"/><circle cx="75.0007" cy="87.4161" r=".61"/><circle cx="67.2208" cy="91.5746" r=".61"/><circle cx="58.7791" cy="94.1353" r=".61"/><circle cx="50.0000" cy="95.0000" r=".61"/><circle cx="41.2209" cy="94.1353" r=".61"/><circle cx="32.7792" cy="91.5746" r=".61"/><circle cx="24.9993" cy="87.4161" r=".61"/><circle cx="18.1802" cy="81.8198" r=".61"/><circle cx="12.5839" cy="75.0007" r=".61"/><circle cx="8.4254" cy="67.2208" r=".61"/><circle cx="5.8647" cy="58.7791" r=".61"/><circle cx="5.0000" cy="50.0000" r=".61"/><circle cx="5.8647" cy="41.2209" r=".61"/><circle cx="8.4254" cy="32.7792" r=".61"/><circle cx="12.5839" cy="24.9993" r=".61"/><circle cx="18.1802" cy="18.1802" r=".61"/><circle cx="24.9993" cy="12.5839" r=".61"/><circle cx="32.7792" cy="8.4254" r=".61"/><circle cx="41.2209" cy="5.8647" r=".61"/></g><g fill="url(#seal9-goldBed)" font-family="Arial, &apos;Liberation Sans&apos;, sans-serif" font-weight="400" text-anchor="middle"><text data-seal-part="birth" font-size="7.75" letter-spacing=".58" filter="url(#seal9-engrave)"><textPath href="#seal9-birth" startOffset="50%"></textPath></text><text data-seal-part="name" font-size="7.55" letter-spacing="1.14" filter="url(#seal9-engrave)"><textPath href="#seal9-recipient" startOffset="50%"></textPath></text></g><text data-seal-part="age" x="49.6" y="50" text-anchor="middle" dominant-baseline="central" font-family="Arial, &apos;Liberation Sans&apos;, sans-serif" font-weight="400" font-size="39" letter-spacing=".30" fill="url(#seal9-silverCut)" filter="url(#seal9-engraveSilver)"></text></svg></button>';
+finale.innerHTML='<div class="letter-envelope" aria-hidden="true"><div class="paper-body"></div><div class="paper-interior"></div><i class="seal-seam" aria-hidden="true"></i><div class="paper-pocket"></div><div class="letter-flap"><span class="paper-face paper-outer"></span><span class="paper-face paper-lining"></span></div></div><button type="button" class="date-seal" aria-label="打開生日紀念封印" aria-expanded="false" disabled><svg aria-hidden="true" viewBox="0 0 100 100" class="seal-engraved"><defs><linearGradient id="seal9-silverFace" x1="0" y1="0" x2=".88" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f2f2f2"/><stop offset=".30" stop-color="#dfe1e4"/><stop offset=".56" stop-color="#c5c9cf"/><stop offset=".76" stop-color="#cdd0d4"/><stop offset="1" stop-color="#acb2ba"/></linearGradient><linearGradient id="seal9-silverBevel" x1=".25" y1="0" x2=".65" y2="1"><stop stop-color="#fbfbfa"/><stop offset=".36" stop-color="#d3d6da"/><stop offset=".38" stop-color="#abb2ba"/><stop offset=".77" stop-color="#b7bbc2"/><stop offset="1" stop-color="#7b838d"/></linearGradient><linearGradient id="seal9-millEdge" x1=".55" y1="0" x2=".66" y2="1"><stop stop-color="#e0e1e3"/><stop offset=".57" stop-color="#9198a1"/><stop offset=".81" stop-color="#4a5158"/><stop offset="1" stop-color="#737b85"/></linearGradient><radialGradient id="seal9-silverLight" cx=".26" cy=".14" r=".91"><stop stop-color="#fffdfa" stop-opacity=".4"/><stop offset=".66" stop-color="#e6e7e8" stop-opacity="0"/><stop offset="1" stop-color="#66707b" stop-opacity=".10"/></radialGradient><linearGradient id="seal9-goldBed" x1=".3" y1="0" x2=".62" y2="1"><stop stop-color="#523606"/><stop offset=".18" stop-color="#745016"/><stop offset=".50" stop-color="#aa7933"/><stop offset=".77" stop-color="#76501a"/><stop offset="1" stop-color="#644116"/></linearGradient><linearGradient id="seal9-antiqueStud" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#664619"/><stop offset=".45" stop-color="#9e6e2a"/><stop offset=".74" stop-color="#b28641"/><stop offset="1" stop-color="#664518"/></linearGradient><linearGradient id="seal9-silverCut" x1=".17" y1="0" x2=".75" y2="1"><stop stop-color="#535b63"/><stop offset=".29" stop-color="#737b85"/><stop offset=".62" stop-color="#8c949e"/><stop offset="1" stop-color="#6e7680"/></linearGradient><clipPath id="seal9-faceClip"><circle cx="50" cy="50" r="48.48"/></clipPath><filter id="seal9-engrave" x="-.12" y="-.22" width="1.24" height="1.44" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dx=".38" dy=".42" result="down"/><feComposite in="SourceAlpha" in2="down" operator="out" result="upper"/><feFlood flood-color="#24282b" flood-opacity=".65" result="inkDark"/><feComposite in="inkDark" in2="upper" operator="in" result="darkEtch"/><feOffset in="SourceAlpha" dx="-.22" dy="-.29" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out" result="lower"/><feFlood flood-color="#fff3d4" flood-opacity=".51" result="inkLight"/><feComposite in="inkLight" in2="lower" operator="in" result="lightEtch"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="darkEtch"/><feMergeNode in="lightEtch"/></feMerge></filter><filter id="seal9-engraveSilver" x="-.17" y="-.15" width="1.34" height="1.3" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dx=".45" dy=".55" result="down"/><feComposite in="SourceAlpha" in2="down" operator="out" result="upper"/><feFlood flood-color="#25292e" flood-opacity=".65" result="silverDark"/><feComposite in="silverDark" in2="upper" operator="in" result="darkEtch"/><feOffset in="SourceAlpha" dx="-.34" dy="-.40" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out" result="lower"/><feFlood flood-color="#e4e7eb" flood-opacity=".68" result="silverLight"/><feComposite in="silverLight" in2="lower" operator="in" result="lightEtch"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="darkEtch"/><feMergeNode in="lightEtch"/></feMerge></filter><path id="seal9-birth" d="M 13 50 A 37 37 0 0 1 87 50"/><path id="seal9-recipient" d="M 7.15 50 A 42.85 42.85 0 0 0 92.85 50"/></defs><circle cx="50" cy="50.72" r="49.1" fill="url(#seal9-millEdge)"/><circle cx="50" cy="50" r="49.15" fill="url(#seal9-silverBevel)"/><circle cx="50" cy="50" r="48.39" fill="url(#seal9-silverFace)"/><g clip-path="url(#seal9-faceClip)"><image x="0" y="0" width="100" height="100" href="data:image/webp;base64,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" opacity=".14" style="mix-blend-mode:soft-light"/><circle cx="50" cy="50" r="48.5" fill="url(#seal9-silverLight)"/></g><circle cx="50" cy="50" r="48.51" fill="none" stroke="#ffffff" stroke-opacity=".25" stroke-width=".17"/><g data-seal-rivets fill="url(#seal9-antiqueStud)" filter="url(#seal9-engrave)"><circle cx="50.0000" cy="5.0000" r=".61"/><circle cx="58.7791" cy="5.8647" r=".61"/><circle cx="67.2208" cy="8.4254" r=".61"/><circle cx="75.0007" cy="12.5839" r=".61"/><circle cx="81.8198" cy="18.1802" r=".61"/><circle cx="87.4161" cy="24.9993" r=".61"/><circle cx="91.5746" cy="32.7792" r=".61"/><circle cx="94.1353" cy="41.2209" r=".61"/><circle cx="95.0000" cy="50.0000" r=".61"/><circle cx="94.1353" cy="58.7791" r=".61"/><circle cx="91.5746" cy="67.2208" r=".61"/><circle cx="87.4161" cy="75.0007" r=".61"/><circle cx="81.8198" cy="81.8198" r=".61"/><circle cx="75.0007" cy="87.4161" r=".61"/><circle cx="67.2208" cy="91.5746" r=".61"/><circle cx="58.7791" cy="94.1353" r=".61"/><circle cx="50.0000" cy="95.0000" r=".61"/><circle cx="41.2209" cy="94.1353" r=".61"/><circle cx="32.7792" cy="91.5746" r=".61"/><circle cx="24.9993" cy="87.4161" r=".61"/><circle cx="18.1802" cy="81.8198" r=".61"/><circle cx="12.5839" cy="75.0007" r=".61"/><circle cx="8.4254" cy="67.2208" r=".61"/><circle cx="5.8647" cy="58.7791" r=".61"/><circle cx="5.0000" cy="50.0000" r=".61"/><circle cx="5.8647" cy="41.2209" r=".61"/><circle cx="8.4254" cy="32.7792" r=".61"/><circle cx="12.5839" cy="24.9993" r=".61"/><circle cx="18.1802" cy="18.1802" r=".61"/><circle cx="24.9993" cy="12.5839" r=".61"/><circle cx="32.7792" cy="8.4254" r=".61"/><circle cx="41.2209" cy="5.8647" r=".61"/></g><g fill="url(#seal9-goldBed)" font-family="Arial, &apos;Liberation Sans&apos;, sans-serif" font-weight="400" text-anchor="middle"><text data-seal-part="birth" font-size="9.5" letter-spacing=".23" filter="url(#seal9-engrave)"><textPath href="#seal9-birth" startOffset="50%"></textPath></text><text data-seal-part="name" font-size="7.55" letter-spacing="1.14" filter="url(#seal9-engrave)"><textPath href="#seal9-recipient" startOffset="50%"></textPath></text></g><text data-seal-part="age" x="49.6" y="50" text-anchor="middle" dominant-baseline="central" font-family="Arial, &apos;Liberation Sans&apos;, sans-serif" font-weight="400" font-size="39" letter-spacing=".30" fill="url(#seal9-silverCut)" filter="url(#seal9-engraveSilver)"></text></svg></button>';
 room.append(finale);
 // NASA/JPL-Caltech/Space Science Institute, PIA12570. Existing lunar print,
 // bundled to prevent a missed remote load from drawing a substitute white disc.
@@ -922,6 +932,45 @@ sceneCuePalette.textContent=`
 .domino-finale .board-swipe-cue[hidden]{display:none!important}
 `;
 document.head.append(sceneCuePalette);
+const giltType=document.createElement('style');
+giltType.textContent=`
+.room .postcard-copy :is(.postcard-eyebrow,.postcard-date,.letter-recipient,p),
+.room .reading-years .dedication-page :is(.year-left-label,.year-left-note){color:#624418}
+.room .reading-years .dedication-page .year-left-age{color:#64461e}
+@supports ((background-clip:text) or (-webkit-background-clip:text)){
+ .room .postcard-copy :is(.postcard-eyebrow,.postcard-date,.letter-recipient,p),
+ .room .reading-years .dedication-page :is(.year-left-label,.year-left-note){
+  --gilt-dark:#4d3316;--gilt-mid:#694415;--gilt-light:#84591f;
+  background-image:linear-gradient(108deg,var(--gilt-dark) 8%,var(--gilt-mid) 35%,var(--gilt-light) 48%,var(--gilt-mid) 54%,var(--gilt-dark) 76%);
+  background-size:155% 100%;background-position:38% 50%;
+  background-clip:text;-webkit-background-clip:text;color:transparent;
+ }
+ /* More pronounced gold only on the two titles, never a moving reflection on small copy. */
+ .room .postcard-copy .letter-recipient,.room .reading-years .dedication-page .year-left-label{
+  --gilt-light:#956323;--gilt-mid:#724a1a;
+ }
+ @media(prefers-reduced-motion:no-preference){
+  .room[data-landing=letter-ready] .postcard-letter:not(.reading-years) .letter-recipient,
+  .room .reading-years>.book-hinge>.dedication-page .year-left-label{animation:gilt-pass 2.4s .22s ease-out both}
+  @keyframes gilt-pass{from{background-position:100% 50%}to{background-position:38% 50%}}
+ }
+ @media(forced-colors:active){
+  .room .postcard-copy :is(.postcard-eyebrow,.postcard-date,.letter-recipient,p),
+  .room .reading-years .dedication-page :is(.year-left-label,.year-left-note){background:none;color:CanvasText;animation:none}
+ }
+ @media print{
+  .room .postcard-copy :is(.postcard-eyebrow,.postcard-date,.letter-recipient,p),
+  .room .reading-years .dedication-page :is(.year-left-label,.year-left-note){background:none;color:#4d3316;animation:none}
+ }
+}
+.room[data-calendar][data-book=true]:not([data-domino-active]) .book-wind button:not(.book-wind-test){
+ box-sizing:border-box;padding-inline:6px;letter-spacing:0;
+}
+.room[data-calendar][data-book=true]:not([data-domino-active]) .book-wind button:not(.book-wind-test)[data-mic-mode=pending]{
+ font-size:11px;
+}
+`;
+document.head.append(giltType);
 const envelopeTapCue=document.createElement('button');
 envelopeTapCue.type='button';envelopeTapCue.className='envelope-tap-cue';envelopeTapCue.setAttribute('data-hbd-cue','');
 envelopeTapCue.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M8.9 13.1V6.7a1.55 1.55 0 0 1 3.1 0v5.1l.9-.4a1.65 1.65 0 0 1 2.15.7l.55-.18a1.6 1.6 0 0 1 1.9.82 1.5 1.5 0 0 1 2.05 1.4v1.22a5.1 5.1 0 0 1-5.1 5.1h-1.2c-1.25 0-2.43-.48-3.31-1.35L6.2 15.4a1.55 1.55 0 0 1 2.15-2.23l.55.54Z"/><path d="M5.1 6.1 3.7 5.4M7 3.7 6.5 2.3M14.5 4.2l1.05-.95"/></svg><span>輕觸開信封</span>';
@@ -1138,7 +1187,27 @@ function windMark(stage,t=performance.now()){
 }
 let burstStart=null,windNotBefore=0,windSettledAt=-Infinity,windEchoUntil=-Infinity;
 let micTicket=0,micStream=null,micContext=null,micRaf=0,micMode='idle',windAuditRaf=0,auditHeld=false,windPauseUntil=0,windLastSample=-Infinity;
-let nativeMicPending=false,micOwnsContext=false,micGraph=[];
+let nativeMicPending=false,micOwnsContext=false,micGraph=[],captureSessionRestore=null;
+let windPages=0,windPuffAt=-Infinity,windTailAt=-Infinity;
+function resetPuff(){windPages=0;windPuffAt=-Infinity;windTailAt=-Infinity;}
+function markAir(t){
+ if(isCalendar()&&t-windLastSample>235&&t-windPuffAt>560){
+  windPages=Math.max(windPages,8);windPuffAt=t;windTailAt=t+2100;
+ }
+ windLastSample=t;
+}
+function beginCaptureSession(){
+ try{
+  const session=navigator.audioSession;
+  if(session){captureSessionRestore=session.type;session.type='play-and-record';}
+ }catch{}
+}
+function restoreCaptureSession(){
+ if(captureSessionRestore!==null){
+  try{navigator.audioSession.type=captureSessionRestore;}catch{}
+  captureSessionRestore=null;
+ }
+}
 function micUnavailable(){
  if(!window.isSecureContext)return '請用 HTTPS 開啟，或直接手動翻頁。';
  const policy=document.permissionsPolicy||document.featurePolicy;
@@ -1160,17 +1229,24 @@ function syncWind(){
  windButton.hidden=Boolean(unavailable);
  windButton.disabled=dominoShown||(micMode==='idle'&&nativeMicPending);
  testWind.disabled=dominoShown;
- windButton.textContent=micMode==='pending'?'取消等待，改用手動':micMode==='active'?'關閉麥克風':'開啟吹氣翻頁';
+ windButton.dataset.micMode=micMode;
+ windButton.textContent=micMode==='pending'?'取消等待':micMode==='active'?'關閉麥克風':'開啟吹氣翻頁';
  if(!windUI.hidden&&unavailable)setWindMessage(unavailable);
  windButton.setAttribute('aria-pressed',String(micMode==='active'));
 }
 function finishMic(msg=''){
- if(micMode!=='idle')windMark('mic-off');
- micTicket++;cancelAnimationFrame(micRaf);micRaf=0;
- micStream?.getTracks().forEach(t=>t.stop());micStream=null;
+ const hadMic=micMode!=='idle';
+ const retiredTicket=++micTicket;cancelAnimationFrame(micRaf);micRaf=0;
  for(const node of micGraph)try{node.disconnect();}catch{}micGraph=[];
+ micStream?.getTracks().forEach(t=>t.stop());micStream=null;
+ if(hadMic)windMark('mic-released');
  if(micOwnsContext)micContext?.close().catch(()=>{});micOwnsContext=false;micContext=null;micMode='idle';windLastSample=-Infinity;burstStart=null;windNotBefore=0;windSettledAt=-Infinity;
- windEchoUntil=-Infinity;hbdSound.stopBreathPaper();setWindMessage(msg);syncWind();
+ resetPuff();restoreCaptureSession();windEchoUntil=-Infinity;hbdSound.stopBreathPaper();setWindMessage(msg);syncWind();
+ if(hadMic){
+  hbdSound.restorePlayback();
+  // One delayed check covers the route transition without undoing mute or a new mic session.
+  setTimeout(()=>{if(retiredTicket===micTicket)hbdSound.restorePlayback();},180);
+ }
 }
 function stopWindTest(){auditHeld=false;burstStart=null;windNotBefore=0;cancelAnimationFrame(windAuditRaf);windAuditRaf=0;}
 function stopBookWind(msg=''){stopWindTest();finishMic(msg);}
@@ -1180,20 +1256,21 @@ function windTurnDuration(ms){
 }
 function freshBookWind(t){return auditHeld||(micMode==='active'&&t-windLastSample<=94);}
 function windAdvance(t){
- const fresh=freshBookWind(t);
+ const fresh=freshBookWind(t),coasting=micMode==='active'&&isCalendar()&&windPages>0&&t<windTailAt;
  // Retain acceleration through short dips but never start a page on stale input.
- if(!fresh){if(t-windLastSample>220){burstStart=null;windNotBefore=0;}return;}
+ if(!fresh&&!coasting){if(t-windLastSample>220){burstStart=null;windNotBefore=0;}return;}
  if(!bookMode||viewPending||drag||queuedTurns.length||pageHold||t<windPauseUntil||dominoShown){burstStart=null;return;}
  burstStart??=t;
- if(turning||t<windNotBefore||(!auditHeld&&windLastSample<=windSettledAt))return;
- // No queued turns: after a leaf lands, wait for actual breath evidence newer than the landing.
+ if(turning||t<windNotBefore||(!auditHeld&&!coasting&&windLastSample<=windSettledAt))return;
+ // A confirmed short puff reserves eight leaves. Further continuous turns need fresh air.
  if(nowYear===2026)return;
+ if(coasting)windPages--;
  const duration=windTurnDuration(t-burstStart);
  windNotBefore=t+duration;
  for(let i=1;i<=(isCalendar()?6:4);i++)warmPrint(nowYear+i);
- void runTurn(1,duration,{burst:burstStart});
+ void runTurn(1,duration,{burst:burstStart,reserved:coasting?windPuffAt:null});
 }
-function manualWindPause(){windPauseUntil=performance.now()+300;}
+function manualWindPause(){resetPuff();windPauseUntil=performance.now()+300;}
 function breathPeriodicity(signal,rate){
  let best=0;
  // Compare several pitch periods, not adjacent samples (ordinary wind is locally correlated).
@@ -1209,8 +1286,11 @@ function breathPeriodicity(signal,rate){
 }
 function breathFeature(signal,spectrum,rate,fftSize){
  let mean=0;for(const x of signal)mean+=x;mean/=signal.length;
- let sum=0,bass=0,low=0,mid=0,upper=0,total=0,peak=0,squares=0,bassSquares=0;
- for(const x of signal)sum+=(x-mean)*(x-mean);
+ let sum=0,step=0,crest=0,bass=0,low=0,mid=0,upper=0,total=0,peak=0,squares=0,bassSquares=0;
+ for(let i=0;i<signal.length;i++){
+  const x=signal[i]-mean;sum+=x*x;crest=Math.max(crest,Math.abs(x));
+  if(i>=4){const d=signal[i]-signal[i-4];step+=d*d;}
+ }
  const rms=Math.sqrt(sum/signal.length);
  for(let k=2;k<spectrum.length;k++){
   const hz=k*rate/fftSize;if(hz>4600)break;
@@ -1218,7 +1298,13 @@ function breathFeature(signal,spectrum,rate,fftSize){
   total+=power;squares+=power*power;peak=Math.max(peak,power);
   if(hz<420){bass+=power;bassSquares+=power*power;}else if(hz<950)low+=power;else if(hz<1800)mid+=power;else upper+=power;
  }
- if(!total||rms<.0025)return {rms,broad:false,soft:false,rumble:false};
+ if(rms<.0011)return {rms,broad:false,soft:false,rumble:false,air:false};
+ // A quiet breath can survive as low-level noise even when iOS strips part of its spectrum.
+ // Reject slow movement, tones and single impacts before using the time-domain path.
+ const roughness=step/Math.max(sum,1e-12);
+ const noiseShape=roughness>.09&&crest>2.1*rms&&crest<7*rms;
+ const air=noiseShape&&breathPeriodicity(signal,rate)<.38;
+ if(!total)return {rms,broad:false,soft:false,rumble:false,air};
  const peakShare=peak/total,spread=total*total/Math.max(squares,1e-20);
  const bassShare=bass/total,lowShare=low/total,midShare=mid/total,upperShare=upper/total;
  const broad=spread>=8&&peakShare<.26&&bassShare>.035&&lowShare+midShare+upperShare>.105;
@@ -1229,12 +1315,12 @@ function breathFeature(signal,spectrum,rate,fftSize){
  // several bass bins, not a single bump, hum, or narrow pitch.
  const lowSpread=bass*bass/Math.max(bassSquares,1e-20);
  const rumble=bassShare>=.65&&lowShare+midShare>=.025&&lowSpread>=5.5&&spread>=7&&peakShare<.24;
- const periodic=(broad||shaped||rumble)&&breathPeriodicity(signal,rate)>.66;
- return {rms,broad:broad&&!periodic,soft:shaped&&!periodic,rumble:rumble&&!periodic};
+ const periodic=(broad||shaped||rumble)&&!air&&breathPeriodicity(signal,rate)>.62;
+ return {rms,broad:broad&&!periodic,soft:shaped&&!periodic,rumble:rumble&&!periodic,air};
 }
 function createBreathGate(start){
  const setupMs=150,setup=[];
- let floor=.002,quiet=0,count=0,previous=-Infinity,ready=false,accepted=-Infinity,lowCount=0,resumeFrames=3;
+ let floor=.0012,quiet=0,count=0,previous=-Infinity,ready=false,accepted=-Infinity,lowCount=0,resumeFrames=3;
  function sample(v,t){
   const delay=t-previous;
   if(delay>85){
@@ -1252,23 +1338,24 @@ function createBreathGate(start){
     if(quiet<2){count=0;return false;}
    }else{
     setup.sort((a,b)=>a-b);
-    floor=Math.max(.0012,setup[Math.floor(setup.length*.25)]??.002);
+    floor=Math.max(.00042,setup[Math.floor(setup.length*.25)]??.0012);
     ready=true;
    }
   }
   const normal=v.broad&&v.rms>Math.max(.0062,floor*2.35+.0018);
   const soft=v.soft&&v.rms>Math.max(.0028,floor*1.85+.00056);
   const rumble=v.rumble&&v.rms>Math.max(.0043,floor*2.35+.0011);
-  if(normal||soft||rumble){
+  const weakAir=v.air&&v.rms>Math.max(.0013,floor*1.95+.00029);
+  if(normal||soft||rumble||weakAir){
    lowCount=0;count=Math.min(count+1,4);
-   if(count>=resumeFrames||t-accepted<=76){accepted=t;resumeFrames=3;return true;}
+   if(count>=(weakAir&&!normal&&!soft&&!rumble?Math.max(3,resumeFrames):resumeFrames)||t-accepted<=76){accepted=t;resumeFrames=3;return true;}
    return false;
   }
   count=0;resumeFrames=3;
   if(v.rms<floor*.68){
    // A breath already in progress during startup may have become the provisional
    // baseline. Recover after a few truly quieter windows, not a long reload/retry.
-   if(++lowCount>=3)floor=Math.max(.0012,.35*floor+.65*v.rms);
+   if(++lowCount>=3)floor=Math.max(.00042,.35*floor+.65*v.rms);
   }else{
    lowCount=0;
    if(v.rms<floor*1.48)floor=.978*floor+.022*v.rms;
@@ -1281,6 +1368,7 @@ windButton.addEventListener('click',async event=>{
  if(micMode==='active'){finishMic();return;}
  if(micMode==='pending'){finishMic('已取消吹氣翻頁，可繼續手動翻頁。');return;}
  if(windUI.hidden||windButton.hidden||windButton.disabled||!bookMode||viewPending||dominoShown)return;
+ beginCaptureSession();
  if(event.isTrusted)hbdSound.unlock();
  const ticket=++micTicket,AC=window.AudioContext||window.webkitAudioContext;
  let context,stream,owns=false;
@@ -1304,12 +1392,15 @@ windButton.addEventListener('click',async event=>{
    if(ticket!==micTicket)syncWind();
   }
   if(ticket!==micTicket||!bookMode||viewPending){stream.getTracks().forEach(x=>x.stop());if(owns)void context.close().catch(()=>{});return;}
-  micStream=stream;windMark('granted');await micReady(context);
-  if(ticket!==micTicket)return;
+  micStream=stream;windMark('granted');
   const analyser=context.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.16;
   const source=context.createMediaStreamSource(stream),mute=context.createGain();mute.gain.value=0;
   source.connect(analyser);analyser.connect(mute);mute.connect(context.destination);micGraph=[source,analyser,mute];
+  await micReady(context);if(ticket!==micTicket)return;
   const signal=new Float32Array(analyser.fftSize),spectrum=new Float32Array(analyser.frequencyBinCount);
+  const bytes=new Uint8Array(signal.length);
+  const inputTrack=stream.getAudioTracks()[0];
+  const listeningSince=performance.now();let everInput=false;
   const gate=createBreathGate(performance.now());
   let lastSample=-Infinity,wasBlowing=false,wasReady=false,heardSignalAt=-Infinity;
   micMode='active';windMark('analyser');syncWind();setWindMessage('正在聽取環境聲…');
@@ -1317,16 +1408,28 @@ windButton.addEventListener('click',async event=>{
   function listen(t){
    if(ticket!==micTicket||!bookMode)return;
    if(t-lastSample>=24){
-    lastSample=t;analyser.getFloatTimeDomainData(signal);analyser.getFloatFrequencyData(spectrum);
+    lastSample=t;
+    analyser.getFloatTimeDomainData(signal);analyser.getFloatFrequencyData(spectrum);
+    let hasSamples=signal.some(x=>Math.abs(x)>.000025);
+    if(!hasSamples){
+     analyser.getByteTimeDomainData(bytes);
+     hasSamples=bytes.some(x=>x!==128);
+     if(hasSamples)for(let i=0;i<signal.length;i++)signal[i]=(bytes[i]-128)/128;
+    }
+    everInput||=hasSamples;
     const v=breathFeature(signal,spectrum,context.sampleRate,analyser.fftSize);
     if(t>=windEchoUntil){
-     if(v.rms>=.0028)heardSignalAt=t;
-     if(gate.sample(v,t))windLastSample=t;
+     if(v.rms>=.0012)heardSignalAt=t;
+     if(gate.sample(v,t))markAir(t);
     }
     const active=t-windLastSample<=94,ready=gate.ready();
     if(ready&&!wasReady){wasReady=true;windMark('ready',t);}
     if(active!==wasBlowing){wasBlowing=active;windMark(active?'air':'released',t);}
-    if(ready)setWindMessage(active?'收到吹氣 · 翻頁中':gate.noisy()?'先停一下，再靠近手機吹氣':t-heardSignalAt<640?'有聲音 · 請對準底部吹氣':'麥克風已開 · 靠近手機底部吹氣');
+    if(ready)setWindMessage(active||windPages>0&&t<windTailAt?'收到吹氣 · 翻頁中':
+     inputTrack?.muted?'麥克風暫停 · 可關閉後重開':
+     !everInput&&t-listeningSince>1700?'未收到聲音 · 可關閉後重開':
+     gate.noisy()?'先停一下，再靠近手機吹氣':
+     t-heardSignalAt<560?'有聲音 · 請對準底部吹氣':'麥克風已開 · 靠近手機底部吹氣');
    }
    windAdvance(t);if(ticket===micTicket)micRaf=requestAnimationFrame(listen);
   }
@@ -1391,7 +1494,7 @@ function updateBook(){
   if(isCalendar()&&!calTurn.hidden)return;
   const currentAnimal=years.querySelector('.zodiac-art');if(currentAnimal.dataset.year!==String(nowYear))paintPrint(nowYear);
   paintYearLabel(nowYear);
-  const yearText=years.querySelector('.year-number'),birthday=birthdayInYear(nowYear,giftProfile);
+  const yearText=years.querySelector('.year-number'),birthday=birthdayInYear(nowYear,giftProfile??{birthDate:previewActiveBirthDate});
   yearText.textContent=String(nowYear);
   if(birthday){yearText.dataset.anniversary=birthday;yearText.setAttribute('aria-label',birthday);}
   else {delete yearText.dataset.anniversary;yearText.removeAttribute('aria-label');}
@@ -1830,9 +1933,10 @@ function animateLeaf(paint,from,to,ms,token,begun=null){
 function finishTurn(target,token){
  if(token!==bookToken)return;
  if(target!==nowYear){windSettledAt=performance.now();hbdSound.paperLand(Math.sign(target-nowYear));if(micMode==='active')windMark('landed',windSettledAt);}
- resetLeaf();nowYear=target;paintPrint(target);turning=false;activeTarget=null;updateBook();
- if(nowYear===2026){if(micMode!=='idle'||auditHeld)stopBookWind();}
- else if(micMode==='active')primeWindPrint();
+ resetLeaf();nowYear=target;turning=false;activeTarget=null;
+ if(nowYear===2026&&(micMode!=='idle'||auditHeld))stopBookWind();
+ paintPrint(target);updateBook();
+ if(nowYear!==2026&&micMode==='active')primeWindPrint();
  if(queuedTurns.length){const delta=queuedTurns.shift();void runTurn(delta);return;}
  if(pageHold?.armed&&withinPageRange(pageHold))repeatHeldPage(pageHold,pageSettleGap);
 }
@@ -1855,8 +1959,9 @@ async function runTurn(delta,pageDuration=turnMs,windOrigin=null,holdOrigin=null
  if(!(await readyPrint(target))){if(token===bookToken){if(pageHold===holdOrigin&&holdOrigin)endPageHold();queuedTurns=[];stopBookWind('插畫未載入，可點下一頁重試。');finishTurn(old,token);}return;}
  if(token!==bookToken||!bookMode)return;
  if(holdOrigin&&(holdOrigin!==pageHold||!canPressPage())){finishTurn(old,token);return;}
- // A cold decode may finish after the person stopped blowing. No new leaf should lift then.
- if(windOrigin&&(windOrigin.burst!==burstStart||!freshBookWind(performance.now()))){windMark('expired-before-paint');finishTurn(old,token);return;}
+ // Permit a reserved leaf after release, but never start a stale turn after cancellation or a cold decode.
+ const reservedPuff=windOrigin?.reserved!=null&&windOrigin.reserved===windPuffAt&&micMode==='active'&&performance.now()<windTailAt;
+ if(windOrigin&&(windOrigin.burst!==burstStart||(!reservedPuff&&!freshBookWind(performance.now())))){windMark('expired-before-paint');finishTurn(old,token);return;}
  if(windOrigin){windMark('turn-launch');if(!auditHeld){primeWindPrint(target+1);if(isCalendar())primeWindPrint(target+2);}}
  if(isCalendar())pageDuration=windOrigin?Math.max(pageDuration,103):570;
  if(delta>0)settleCalendarCue();
@@ -2210,7 +2315,7 @@ landscapeView.addEventListener('change',e=>{
 const seal=finale.querySelector('.date-seal');
 const recipient='demo';
 // Keep the public sample separate from device and gift-link profiles.
-const demoSealProfile={birthYear:previewBirthYear,birthDate:null};
+const demoSealProfile={birthYear:previewBirthYear,birthDate:previewActiveBirthDate};
 const recipientName=birthdayEnglishName;
 birthYear=giftProfile?.birthYear??demoSealProfile.birthYear;
 zodiacBirthDate=giftProfile?.birthDate||demoSealProfile.birthDate;
@@ -2220,9 +2325,9 @@ function sealDateLabel(year,dob){
  if(!yy||!/^\d{4}$/.test(yy))return '';
  if(parts?.[1]!==yy||!parts[2])return yy;
  const mm=parts[2], dd=parts[3];
- if(!dd)return yy+' · '+mm;
+ if(!dd)return yy+'-'+mm;
  const date=new Date(Date.UTC(Number(yy),Number(mm)-1,Number(dd)));
- return date.getUTCFullYear()===Number(yy)&&date.getUTCMonth()===Number(mm)-1&&date.getUTCDate()===Number(dd)?[yy,mm,dd].join(' · '):yy;
+ return date.getUTCFullYear()===Number(yy)&&date.getUTCMonth()===Number(mm)-1&&date.getUTCDate()===Number(dd)?[yy,mm,dd].join('-'):yy;
 }
 const sealNameLine=seal.querySelector('[data-seal-part="name"]');
 seal.querySelector('[data-seal-part="birth"] textPath').textContent=sealDateLabel(birthYear,zodiacBirthDate);
