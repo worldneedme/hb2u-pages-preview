@@ -227,6 +227,12 @@ function makeHbdSound({living=()=>true}={}){
   // now, so the next tap never has to close and open audio routes together.
   switchToPlayback();retireCaptureOutput();
  }
+ function prepareCaptureOutput(){
+  // Safari may leave the existing context connected to playback when the
+  // session has just switched to play-and-record. Rebuild inside the tap.
+  endingOutputRefresh=true;retireCaptureOutput();
+  return unlock();
+ }
  function prepareEndingOutput(trusted=false){
   if(off||quiet||document.hidden||!living())return;
   if(!(trusted||navigator.userActivation?.isActive===true)){restorePlayback();return;}
@@ -393,7 +399,7 @@ function makeHbdSound({living=()=>true}={}){
    case 'reveal':N(0,1.13,2220,1390,.143,1.45,.22);N(.08,.8,645,390,.075,.75,.06);break;
   }
  }
- return{unlock,resumeNeeded:()=>ac&&(ac.state==='suspended'||ac.state==='interrupted'),hit,wind,stopWind,stop,startMusicBox,musicBoxBeat,setBookAudio,paperTurn,paperLand,breathPaper,stopBreathPaper,restorePlayback,noteCaptureRelease,completeCalendarCapture,prepareEndingOutput,awaitEndingOutput,captureContext:()=>ac,
+ return{unlock,resumeNeeded:()=>ac&&(ac.state==='suspended'||ac.state==='interrupted'),hit,wind,stopWind,stop,startMusicBox,musicBoxBeat,setBookAudio,paperTurn,paperLand,breathPaper,stopBreathPaper,restorePlayback,noteCaptureRelease,completeCalendarCapture,prepareCaptureOutput,prepareEndingOutput,awaitEndingOutput,captureContext:()=>ac,
   setMuted(v){off=Boolean(v);if(off)suspendSceneAudio();else{level();syncBox();syncBookAudio();}},
   setQuiet(v){quiet=Boolean(v);if(quiet)suspendSceneAudio();else{level();syncBox();syncBookAudio();}}};
 }
@@ -1419,20 +1425,21 @@ function breathPeriodicity(signal,rate){
  }
  return best;
 }
-function breathFeature(signal,spectrum,rate,fftSize){
+function breathFeature(signal,spectrum,rate,fftSize,spectralOnly=false){
  let mean=0;for(const x of signal)mean+=x;mean/=signal.length;
  let sum=0,step=0,crest=0,bass=0,low=0,mid=0,upper=0,total=0,peak=0,squares=0,bassSquares=0;
  for(let i=0;i<signal.length;i++){
   const x=signal[i]-mean;sum+=x*x;crest=Math.max(crest,Math.abs(x));
   if(i>=4){const d=signal[i]-signal[i-4];step+=d*d;}
  }
- const rms=Math.sqrt(sum/signal.length);
+ let rms=Math.sqrt(sum/signal.length);
  for(let k=2;k<spectrum.length;k++){
   const hz=k*rate/fftSize;if(hz>4600)break;
   const power=Math.pow(10,spectrum[k]/10);if(!Number.isFinite(power))continue;
   total+=power;squares+=power*power;peak=Math.max(peak,power);
   if(hz<420){bass+=power;bassSquares+=power*power;}else if(hz<950)low+=power;else if(hz<1800)mid+=power;else upper+=power;
  }
+ if(spectralOnly)rms=Math.sqrt(3*total);
  if(rms<.0011)return {rms,broad:false,soft:false,rumble:false,air:false};
  // A quiet breath can survive as low-level noise even when iOS strips part of its spectrum.
  // Reject slow movement, tones and single impacts before using the time-domain path.
@@ -1450,6 +1457,11 @@ function breathFeature(signal,spectrum,rate,fftSize){
  // several bass bins, not a single bump, hum, or narrow pitch.
  const lowSpread=bass*bass/Math.max(bassSquares,1e-20);
  const rumble=bassShare>=.65&&lowShare+midShare>=.025&&lowSpread>=5.5&&spread>=7&&peakShare<.24;
+ if(spectralOnly){
+  // Without a waveform to veto speech, require a more diffuse spectrum.
+  const wide=spread>=16&&peakShare<.14;
+  return {rms,broad:wide&&broad,soft:wide&&shaped,rumble:false,air:false};
+ }
  const periodic=(broad||shaped||rumble)&&!air&&breathPeriodicity(signal,rate)>.62;
  return {rms,broad:broad&&!periodic,soft:shaped&&!periodic,rumble:rumble&&!periodic,air};
 }
@@ -1504,7 +1516,7 @@ windButton.addEventListener('click',async event=>{
  if(micMode==='pending'){finishMic('已取消吹氣翻頁，可繼續手動翻頁。');return;}
  if(windUI.hidden||windButton.hidden||windButton.disabled||!bookMode||viewPending||dominoShown)return;
  beginCaptureSession();
- if(event.isTrusted)hbdSound.unlock();
+ if(event.isTrusted)hbdSound.prepareCaptureOutput();
  const ticket=++micTicket,AC=window.AudioContext||window.webkitAudioContext;
  let context,stream,owns=false;
  try{
@@ -1532,20 +1544,44 @@ windButton.addEventListener('click',async event=>{
   if(ticket!==micTicket||!bookMode||viewPending||dominoShown||nowYear===2026){
    releaseInputStream(stream);if(owns)void context.close().catch(()=>{});return;
   }
-  for(const track of stream.getTracks())calendarInputTracks.add(track);
-  micStream=stream;windMark('granted');
-  const analyser=context.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.16;
-  const source=context.createMediaStreamSource(stream),mute=context.createGain();mute.gain.value=0;
-  source.connect(analyser);analyser.connect(mute);mute.connect(context.destination);micGraph=[source,analyser,mute];
+  let analyser,inputTrack,listeningSince=performance.now(),everInput=false,retried=false,recovering=false;
+  let gate=createBreathGate(listeningSince),lastSample=-Infinity,wasBlowing=false,wasReady=false,heardSignalAt=-Infinity;
+  function wireInput(next){
+   const scan=context.createAnalyser();scan.fftSize=2048;scan.smoothingTimeConstant=.16;
+   const input=context.createMediaStreamSource(next),mute=context.createGain();mute.gain.value=0;
+   try{input.connect(scan);scan.connect(mute);mute.connect(context.destination);}
+   catch(error){for(const node of [input,scan,mute])try{node.disconnect();}catch{}throw error;}
+   for(const node of micGraph)try{node.disconnect();}catch{}
+   micGraph=[input,scan,mute];analyser=scan;micStream=next;
+   for(const track of next.getTracks())calendarInputTracks.add(track);
+   inputTrack=next.getAudioTracks()[0];
+   inputTrack?.addEventListener('ended',()=>{
+    if(ticket===micTicket&&micStream===next&&!recovering)finishMic('麥克風已中斷，仍可手動翻頁。');
+   },{once:true});
+  }
+  wireInput(stream);windMark('granted');
   await micReady(context);if(ticket!==micTicket)return;
   const signal=new Float32Array(analyser.fftSize),spectrum=new Float32Array(analyser.frequencyBinCount);
   const bytes=new Uint8Array(signal.length);
-  const inputTrack=stream.getAudioTracks()[0];
-  const listeningSince=performance.now();let everInput=false;
-  const gate=createBreathGate(performance.now());
-  let lastSample=-Infinity,wasBlowing=false,wasReady=false,heardSignalAt=-Infinity;
-  micMode='active';windMark('analyser');syncWind();setWindMessage('正在聽取環境聲…');
-  stream.getAudioTracks().forEach(track=>track.addEventListener('ended',()=>{if(ticket===micTicket)finishMic('麥克風已中斷，仍可手動翻頁。');}));
+  micMode='active';windMark('analyser');syncWind();setWindMessage('正在接收麥克風…');
+  async function recoverInput(){
+   if(retried||ticket!==micTicket||nowYear===2026)return;
+   retried=recovering=true;nativeMicPending=true;windMark('retry-input');
+   let next;
+   try{
+    // The first graph was granted but stayed silent. Try the platform's
+    // default input once rather than leaving the control on an empty graph.
+    next=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    if(ticket!==micTicket||!bookMode||viewPending||dominoShown||nowYear===2026){releaseInputStream(next);return;}
+    const old=micStream;wireInput(next);releaseInputStream(old);
+    listeningSince=performance.now();everInput=false;gate=createBreathGate(listeningSince);
+    lastSample=-Infinity;heardSignalAt=-Infinity;wasReady=wasBlowing=false;
+    windMark('input-rewired');await micReady(context);
+   }catch{
+    if(next&&next!==micStream)releaseInputStream(next);
+    if(ticket===micTicket&&(!micStream||!everInput))finishMic('沒有收到聲音，可再輕觸重試。');
+   }finally{recovering=false;nativeMicPending=false;if(ticket!==micTicket)syncWind();}
+  }
   function listen(t){
    if(ticket!==micTicket||!bookMode)return;
    if(t-lastSample>=24){
@@ -1557,8 +1593,10 @@ windButton.addEventListener('click',async event=>{
      hasSamples=bytes.some(x=>x!==128);
      if(hasSamples)for(let i=0;i<signal.length;i++)signal[i]=(bytes[i]-128)/128;
     }
-    everInput||=hasSamples;
-    const v=breathFeature(signal,spectrum,context.sampleRate,analyser.fftSize);
+    const hasSpectrum=!hasSamples&&spectrum.some((db,i)=>i>=2&&i*context.sampleRate/analyser.fftSize<4600&&db>-93);
+    everInput||=hasSamples||hasSpectrum;
+    if(!everInput&&t-listeningSince>=900&&!retried)void recoverInput();
+    const v=breathFeature(signal,spectrum,context.sampleRate,analyser.fftSize,hasSpectrum);
     if(t>=windEchoUntil){
      if(v.rms>=.0012)heardSignalAt=t;
      if(gate.sample(v,t)){windQuietSince=null;markAir(t);}
@@ -1570,9 +1608,10 @@ windButton.addEventListener('click',async event=>{
     const active=t-windLastSample<=94,ready=gate.ready();
     if(ready&&!wasReady){wasReady=true;windMark('ready',t);}
     if(active!==wasBlowing){wasBlowing=active;windMark(active?'air':'released',t);}
-    if(ready)setWindMessage(active||windPages>0&&t<windTailAt?'收到吹氣 · 翻頁中':
-     inputTrack?.muted?'麥克風暫停 · 可關閉後重開':
-     !everInput&&t-listeningSince>1700?'未收到聲音 · 可關閉後重開':
+    if(recovering)setWindMessage('正在重新接收麥克風…');
+    else if(ready)setWindMessage(active||windPages>0&&t<windTailAt?'收到吹氣 · 翻頁中':
+     inputTrack?.muted?'瀏覽器暫停收音 · 可關閉後重開':
+     !everInput&&t-listeningSince>1700?'已授權，但瀏覽器沒有送出聲音 · 可重試':
      gate.noisy()?'先停一下，再靠近手機吹氣':
      t-heardSignalAt<560?'有聲音 · 請對準底部吹氣':'麥克風已開 · 靠近手機底部吹氣');
    }
