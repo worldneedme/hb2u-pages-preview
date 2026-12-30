@@ -2,19 +2,94 @@ import { PerspectiveCamera, Vector3 } from './review-three/three.module.min.js';
 import { drawBirthdayBridge, birthdayMirrorReveal } from './bridge-canvas.js';
 import {createWhiteout} from './gymnase-whiteout.js';
 
-import { parseGiftFragment } from './gift-profile.js';
+import { BIRTHDAY_TEMPLATE_YEAR, createGiftFragment, makeGiftProfile, parseGiftFragment } from './gift-profile.js';
 
 const room=document.querySelector('.room'), control=room.querySelector('.hold');
+const previewQuery=new URLSearchParams(location.search);
+const settingsRoute=previewQuery.get('settings')==='1';
+const giftExpected=previewQuery.get('gift')==='1';
+const profileStorageKey='hb2u.preview.profile.v1';
 const sharedGift=parseGiftFragment(location.hash);
-const giftExpected=new URLSearchParams(location.search).get('gift')==='1';
-const giftEntry=giftExpected&&sharedGift.kind==='none'?{kind:'invalid'}:sharedGift;
+const localGift=(()=>{
+ try{return parseGiftFragment(localStorage.getItem(profileStorageKey)||'');}
+ catch{return {kind:'none'};}
+})();
+const giftEntry=sharedGift.kind!=='none'?sharedGift:giftExpected?{kind:'invalid'}:localGift.kind==='valid'?localGift:sharedGift;
+const previewSetupLink=new URL('./?settings=1',location.href).href;
+function mountPreviewSettings(){
+ const publicPreview=new URL('./',location.href).href;
+ document.title='收禮資料 · 生日預覽設定';
+ const css=document.createElement('style');
+ css.textContent=`
+ html body{overflow:auto;background:#101827;color:#2d2530}
+ .room[data-profile-settings]{height:auto;min-height:100svh;overflow:visible;display:block;background:radial-gradient(ellipse at 40% 7%,#273344,#101827 74%)}
+ .preview-profile-panel{box-sizing:border-box;max-width:530px;margin:0 auto;padding:clamp(22px,6vw,37px);background:#f6edda;border:1px solid #c5aa79;border-radius:4px 4px 9px 9px;box-shadow:0 2px #a7895c,0 5px #d0ba94,0 18px 50px #060b14a3;text-align:left;font:400 15px/1.55 system-ui,sans-serif}
+ .preview-profile-shell{padding:max(29px,env(safe-area-inset-top)) 16px max(34px,env(safe-area-inset-bottom))}
+ .preview-profile-panel h1{font:600 clamp(24px,6vw,32px)/1.24 "Noto Serif TC",serif;letter-spacing:.05em;margin:7px 0 8px;color:#262d2c}
+ .preview-profile-panel p{margin:0 0 16px;color:#685e51}
+ .preview-profile-panel small{color:#7a6346;letter-spacing:.12em}
+ .preview-profile-panel label{display:grid;gap:5px;color:#393c35;font-weight:600;margin:14px 0}
+ .preview-profile-panel input{box-sizing:border-box;width:100%;min-width:0;min-height:48px;padding:9px 12px;border:1px solid #9b876e;border-radius:7px;background:#fffbf1;color:#272f2c;font:inherit;font-size:16px}
+ .preview-profile-panel :is(input,button,a):focus-visible{outline:2px solid #526954;outline-offset:3px}
+ .preview-profile-panel dl{margin:16px 0 8px;border-block:1px solid #bda98e;padding:6px 0}
+ .preview-profile-panel dl div{display:grid;grid-template-columns:5.9em 1fr;gap:9px;padding:7px 0;align-items:baseline}
+ .preview-profile-panel dt{font-weight:600;color:#514334}
+ .preview-profile-panel dd{margin:0;color:#364a41;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+ .preview-profile-panel .profile-message{min-height:22px;margin:6px 0;color:#80443b;font-size:13px}
+ .preview-profile-panel .profile-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ .preview-profile-panel button,.preview-profile-panel a{box-sizing:border-box;min-height:44px;padding:9px 14px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #8d785a;border-radius:999px;background:transparent;color:#4e463a;text-decoration:none;font:500 14px/1.25 system-ui,sans-serif;cursor:pointer}
+ .preview-profile-panel button[type=submit]{background:#3f5348;border-color:#3f5348;color:#fff8e8}
+ .preview-profile-panel button:disabled{cursor:default;opacity:.48}
+ .preview-profile-panel [hidden]{display:none!important}
+ .preview-profile-panel .profile-clear{font-size:13px;margin-top:12px;border:none;padding-inline:0;color:#685e51;text-decoration:underline}
+ @media(max-width:370px){.preview-profile-panel dl div{grid-template-columns:5.3em 1fr;font-size:14px}}
+ `;
+ document.head.append(css);
+ room.setAttribute('data-profile-settings','');
+ const shell=document.createElement('div');shell.className='preview-profile-shell';
+ shell.innerHTML='<main class="preview-profile-panel" lang="zh-Hant"><small>生日頁 · 測試預覽</small><h1>收禮資料</h1><p>填一次，同步到封印、信件、年歲冊和結尾。資料只保存在這個瀏覽器，不會替換公開範例。</p><form><label>收禮人英文姓名<input name="recipient" maxlength="50" autocomplete="off" spellcheck="false" required placeholder="照收禮人的拼法填寫"></label><label>出生日期（西曆）<input name="birth" type="date" min="1901-01-01" max="'+BIRTHDAY_TEMPLATE_YEAR+'-12-31" required></label><dl aria-label="各場景對應"><div><dt>月亮封印</dt><dd data-profile-output="seal">尚未填寫</dd></div><div><dt>信件抬頭</dt><dd data-profile-output="letter">尚未填寫</dd></div><div><dt>年歲冊</dt><dd data-profile-output="calendar">尚未填寫</dd></div><div><dt>骨牌與木馬</dt><dd data-profile-output="finale">尚未填寫</dd></div></dl><p class="profile-message" role="status"></p><div class="profile-actions"><button type="submit">套用到這台裝置</button><a>返回預覽</a></div><button type="button" class="profile-clear" hidden>清除本機設定</button></form></main>';
+ room.replaceChildren(shell);
+ const form=shell.querySelector('form'),name=form.elements.recipient,birth=form.elements.birth;
+ const apply=form.querySelector('[type=submit]'),clear=form.querySelector('.profile-clear'),msg=form.querySelector('.profile-message');
+ form.querySelector('a').href=publicPreview;
+ const initial=sharedGift.kind==='valid'?sharedGift.profile:localGift.profile;
+ if(initial){name.value=initial.englishName;birth.value=initial.birthDate;}
+ clear.hidden=localGift.kind!=='valid';
+ const output=(which,t)=>{form.querySelector('[data-profile-output="'+which+'"]').textContent=t;};
+ const values=()=>({englishName:name.value,birthDate:birth.value});
+ function refresh(){
+  const v=makeGiftProfile(values(),'000000000000000000000000');
+  apply.disabled=!v;
+  msg.textContent=!v&&(name.value&&birth.value)?'請核對英文拼法和完整出生日期。':'';
+  if(!v){for(const k of ['seal','letter','calendar','finale'])output(k,'尚未填寫');return;}
+  const y=Number(v.celebrationDate.slice(0,4)), day=v.celebrationDate.slice(5).split('-').map(Number).join('.');
+  output('seal',v.englishName+' · '+v.birthDate+' · '+v.age+' 歲');
+  output('letter',v.englishName+' · 出生年 '+v.birthYear+' · '+day+' 生日');
+  output('calendar',v.birthYear+' 出生 → '+y+' 年 '+v.age+' 歲 · '+(v.age+1)+' 頁');
+  output('finale','Happy Birthday · '+v.englishName);
+ }
+ form.addEventListener('input',refresh);
+ form.addEventListener('submit',e=>{
+  e.preventDefault();const token=createGiftFragment(values());if(!token){refresh();return;}
+  try{localStorage.setItem(profileStorageKey,token);location.replace(publicPreview);}
+  catch{msg.textContent='這個瀏覽器無法儲存資料，請關閉無痕或在其他瀏覽器開啟。';}
+ });
+ clear.addEventListener('click',()=>{
+  try{localStorage.removeItem(profileStorageKey);clear.hidden=true;name.value='';birth.value='';refresh();msg.textContent='已清除這台裝置的資料。';}
+  catch{msg.textContent='清除失敗，請在瀏覽器設定中清除這個網站的資料。';}
+ });
+ refresh();
+}
+
 window.addEventListener('hashchange',event=>{
  const before=new URL(event.oldURL).hash,after=new URL(event.newURL).hash;
  if(before===after)return;
  if(giftExpected||parseGiftFragment(before).kind!=='none'||parseGiftFragment(after).kind!=='none')location.reload();
 });
 const giftProfile=giftEntry.kind==='valid'?giftEntry.profile:null;
-if(giftEntry.kind==='invalid'){
+if(settingsRoute){
+ mountPreviewSettings();
+}else if(giftEntry.kind==='invalid'){
  const main=document.createElement('main');main.lang='zh-Hant';
  main.setAttribute('role','alert');main.textContent='這份生日連結不完整，或目前不支援這個版本。請向送禮人取得原始連結。';
  main.style.cssText='max-width:28em;margin:32vh auto;padding:0 22px;text-align:center;color:#eae3d8;line-height:1.7;';
@@ -301,10 +376,16 @@ const audioToggle=hbdSoundButton(room,hbdSound,{allowGesture:e=>go||
  (e.type==='click'&&!!startGate?.contains(e.target))});
 if(soundStart){
  audioToggle.hidden=true;
+ let profileTrigger=null;
+ if(!giftExpected&&sharedGift.kind==='none'){
+  profileTrigger=document.createElement('a');profileTrigger.href=previewSetupLink;profileTrigger.className='preview-profile-trigger';profileTrigger.textContent='預覽設定';
+  room.append(profileTrigger);
+ }
  const css=document.createElement('style');
  css.textContent=`
  .bridge-sound-start{position:absolute;z-index:41;left:50%;top:50%;display:grid;place-items:center;box-sizing:border-box;width:clamp(66px,10vw,78px);aspect-ratio:1;transform:translate(-50%,-50%);padding:0;border:1px solid #e9dfd75e;border-radius:50%;background:linear-gradient(152deg,#f4e7d42b,#0713261c 52%,#4a50682b);color:#fff4e4;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:inset 0 1px 1px #fff5,inset 0 -1px 1px #c4bbff35,0 5px 22px #0004;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .18s ease-out,border-color .2s,box-shadow .2s}
  .bridge-sound-start svg{width:23px;height:23px;pointer-events:none}
+ .preview-profile-trigger{position:absolute;z-index:41;right:max(16px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));min-height:44px;padding:4px 8px;display:inline-flex;align-items:center;color:#e5d4b5;font:500 12px system-ui,sans-serif;text-decoration:underline;text-underline-offset:4px}
  @media(hover:hover){.bridge-sound-start:hover{border-color:#f7d9ae;box-shadow:inset 0 1px #fff3,0 4px 18px #0006}}
  .bridge-sound-start:focus-visible{outline:2px solid #f7d9ae;outline-offset:4px}
  .bridge-sound-start:active{transform:translate(-50%,-50%) scale(.96)}
@@ -317,7 +398,7 @@ if(soundStart){
  b.addEventListener('click',e=>{
   if(!e.isTrusted||go)return;
   const hadFocus=document.activeElement===b;
-  go=true;startGate=null;b.remove();audioToggle.hidden=false;
+  go=true;startGate=null;b.remove();profileTrigger?.remove();audioToggle.hidden=false;
   if(hadFocus&&e.detail===0)audioToggle.focus({preventScroll:true});
  });
 }
@@ -398,6 +479,11 @@ letterRecipient.textContent=birthdayEnglishName;
 postcard.querySelector('.postcard-eyebrow').after(letterRecipient);
 if(giftProfile){
  const wish=postcard.querySelector('.postcard-copy p'), date=postcard.querySelector('.postcard-date');
+ const year=postcard.querySelector('.postcard-eyebrow'), map='零一二三四五六七八九';
+ postcard.setAttribute('data-personalized','');
+ year.textContent='出生 · '+[...String(giftProfile.birthYear)].map(n=>map[Number(n)]).join('');
+ year.setAttribute('aria-label','出生年份 '+giftProfile.birthYear);
+ date.setAttribute('aria-label','本次生日 '+giftProfile.celebrationDate);
  wish.replaceChildren(giftProfile.wish[0],document.createElement('br'),giftProfile.wish[1]);
  date.textContent=giftProfile.celebrationDate.slice(5).split('-').map(Number).join('.');
 }
@@ -544,6 +630,7 @@ bookMotionStyle.textContent=`
  transition:width .76s cubic-bezier(.24,.7,.27,1),height .76s cubic-bezier(.24,.7,.27,1),top .76s cubic-bezier(.24,.7,.27,1);
 }
 .room[data-phone-flow] .postcard-letter[data-letter-full]:not(.reading-years) .postcard-copy{padding:max(48px,13svh) 8% 19%;justify-content:center}
+.room .postcard-letter[data-personalized]:not([data-letter-full]):not(.reading-years) .postcard-eyebrow{top:7%;left:10%;font-size:12px;letter-spacing:.07em}
 .room[data-phone-flow] .postcard-letter[data-letter-full]:not(.reading-years) .postcard-eyebrow{top:20%;left:11%;font-size:17px}
 .room[data-phone-flow] .postcard-letter[data-letter-full]:not(.reading-years) .postcard-copy p{white-space:normal;line-height:2.18;margin:0}
 .room[data-phone-flow] .postcard-letter[data-letter-full]:not(.reading-years) .postcard-date{top:auto;bottom:21%;font-size:14px}
@@ -617,7 +704,7 @@ function flushPhoneLayout(){
  calendarMode=phoneQuery.matches;syncPhoneLayout();
  if(cardReady&&!bookMode){
   postcard.toggleAttribute('data-letter-full',calendarMode);
-  postcardControl.textContent=letterLabel();
+  paintLetterLabel();
  }
  return true;
 }
@@ -630,6 +717,14 @@ turnCue.id='letter-rotate-label';room.append(turnCue);
 const gestureArrowPath='M-11 5C-9-6-2-8 10-2M4-7 10-2 3 1';
 const sharedGestureArrow=new Path2D(gestureArrowPath);
 const gestureArrow=(angle,cls='')=>'<svg class="'+cls+'" viewBox="-13 -13 26 26" aria-hidden="true" focusable="false"><path d="'+gestureArrowPath+'" transform="rotate('+angle+')" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const upSwipeCopy=Object.freeze({open:'上滑開啟年歲冊',page:'上滑翻頁',domino:'上滑查看骨牌',carousel:'上滑或輕點'});
+const upSwipeGlyph=()=>gestureArrow(-90,'up-swipe-glyph');
+const upSwipeContent=text=>upSwipeGlyph()+'<span data-swipe-caption>'+text+'</span>';
+function paintLetterLabel(text=letterLabel()){
+ const direction=isCalendar()&&text===upSwipeCopy.open;
+ if(direction)postcardControl.innerHTML=upSwipeContent(text);else postcardControl.textContent=text;
+ postcardControl.toggleAttribute('data-up-swipe',direction);
+}
 const envelopeTapCue=document.createElement('button');
 envelopeTapCue.type='button';envelopeTapCue.className='envelope-tap-cue';
 envelopeTapCue.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M8.9 13.1V6.7a1.55 1.55 0 0 1 3.1 0v5.1l.9-.4a1.65 1.65 0 0 1 2.15.7l.55-.18a1.6 1.6 0 0 1 1.9.82 1.5 1.5 0 0 1 2.05 1.4v1.22a5.1 5.1 0 0 1-5.1 5.1h-1.2c-1.25 0-2.43-.48-3.31-1.35L6.2 15.4a1.55 1.55 0 0 1 2.15-2.23l.55.54Z"/><path d="M5.1 6.1 3.7 5.4M7 3.7 6.5 2.3M14.5 4.2l1.05-.95"/></svg><span>輕觸開信封</span>';
@@ -682,7 +777,12 @@ bookMotionStyle.textContent+=`
 @media(prefers-reduced-motion:reduce){
  .room[data-calendar][data-book=true] .year-nav .year-next[data-vertical-turn]{transition:none}
 }
-.room[data-calendar][data-book=true] .year-nav .year-next[data-vertical-turn] svg{width:18px;height:18px;flex:none;color:#456352}
+.up-swipe-glyph{width:18px;height:18px;flex:none;color:#456352;pointer-events:none}
+.room[data-calendar] .postcard-turn[data-up-swipe]{display:inline-flex;align-items:center;justify-content:center;gap:3px;border:1px solid #887859;border-radius:999px;background:#f7ecd4;color:#3f493b;height:44px;min-height:44px;padding:0 10px;font:500 12px/1.2 system-ui,sans-serif;letter-spacing:.03em}
+.room[data-calendar] .postcard-turn[data-up-swipe][hidden]{display:none}
+.domino-finale .end-lane[data-up-swipe]{display:inline-flex;align-items:center;justify-content:center;gap:3px}
+.domino-finale .end-lane[data-up-swipe][hidden]{display:none}
+
 .room[data-calendar][data-book=true] .year-nav .year-prev:not(:focus-visible){
  position:absolute;clip-path:inset(50%);width:1px;min-width:0;height:1px;min-height:0;padding:0;overflow:hidden;white-space:nowrap;
 }
@@ -723,7 +823,7 @@ function settleCalendarCue(){
 function syncCalendarArrows(){
  const isVertical=isCalendar();if(navIsVertical===isVertical)return;navIsVertical=isVertical;
  const icons=isVertical?verticalLeafArrow:sidewaysLeafArrow;
- yrPrev.innerHTML=isVertical?'上一頁':icons(-1);yrNext.innerHTML=icons(1)+(isVertical?'<span data-swipe-caption>上滑翻頁</span>':'');
+ yrPrev.innerHTML=isVertical?'上一頁':icons(-1);yrNext.innerHTML=isVertical?upSwipeContent(upSwipeCopy.page):icons(1);
  yrNext.toggleAttribute('data-vertical-turn',isVertical);
 }
 yrPrev.setAttribute('aria-label','上一年');yrNext.setAttribute('aria-label','下一頁');syncCalendarArrows();
@@ -1055,7 +1155,7 @@ function updateBook(){
  const last=nowYear===2026&&!turning;
  syncYearControlBoundaries();
  const swipeCaption=yrNext.querySelector('[data-swipe-caption]');
- if(swipeCaption){const text=last?'上滑看骨牌':'上滑翻頁';if(swipeCaption.textContent!==text)swipeCaption.textContent=text;}
+ if(swipeCaption){const text=last?upSwipeCopy.domino:upSwipeCopy.page;if(swipeCaption.textContent!==text)swipeCaption.textContent=text;}
  yrNext.setAttribute('aria-label',last?'翻到多米諾':'下一頁');corners[1].setAttribute('aria-label',last?'翻到多米諾':'翻到下一頁');
  corners.forEach(el=>{el.hidden=!bookMode||viewPending||isCalendar()||narrowBook.matches;});renderLayout();syncWind();
  if(bookMode){
@@ -1670,7 +1770,7 @@ const runPaper=(node,frames,duration,easing)=>reduced||!node.animate?null:node.a
 const restingPaper='translate(-50%,-50%)';
 const shutBook='rotateY(177deg)',flatBook='rotateY(0deg)';
 const driftCurve='cubic-bezier(.52,.06,.43,1)', hingeCurve='cubic-bezier(.42,.06,.19,1)';
-const letterLabel=()=>isCalendar()?'↑ 向上滑開年歲':'翻開年歲';
+const letterLabel=()=>isCalendar()?upSwipeCopy.open:'翻開年歲';
 const liftedPaper='translate(-50%,calc(-50% - 25px))';
 let portraitInk=null,creaseRun=null,autoOpening=null;
 const fitPaper=(ink,w,h)=>Math.min(w/ink.width,h/ink.height);
@@ -1714,7 +1814,7 @@ function restoreLetter(c){
  viewToken++;autoOpening=null;clearCrease(c);delete postcard.dataset.hinged;
  postcard.dataset.view='portrait';bookMode=false;postcard.setAttribute('data-letter-full','');
  viewPending=false;postcardControl.disabled=false;
- postcardControl.textContent=letterLabel();postcardControl.setAttribute('aria-pressed','false');updateBook();capturePortraitInk();
+ paintLetterLabel();postcardControl.setAttribute('aria-pressed','false');updateBook();capturePortraitInk();
 }
 function startCrease(){
  const ink=portraitInk;
@@ -1753,12 +1853,12 @@ async function unfoldCrease(c,live){
 }
 async function setPostcardView(v,{automatic=false}={}){
  if(!cardReady||viewPending||(v&&letterSettling))return;
- if(v&&(!Number.isInteger(birthYear)||birthYear<1901||birthYear>2026)){postcardControl.textContent='尚未填寫出生年份';return;}
+ if(v&&(!Number.isInteger(birthYear)||birthYear<1901||birthYear>2026)){paintLetterLabel('尚未填寫出生年份');return;}
  if(v===bookMode){
   postcard.dataset.view=v?'landscape':'portrait';
   if(!v&&phoneView.matches){postcard.setAttribute('data-letter-full','');finale.classList.add('envelope-away');}
   updateBook();
-  postcardControl.textContent=v?'回到信條':letterLabel();return;
+  paintLetterLabel(v?'回到信條':letterLabel());return;
  }
  viewPending=true;postcardControl.disabled=true;syncLetterCue();syncWind();
  if(!v)stopBookWind();
@@ -1766,7 +1866,7 @@ async function setPostcardView(v,{automatic=false}={}){
  autoOpening=v&&automatic?ticket:null;
  if(isCalendar()){
   if(v){
-   if(!(await readyPrint(Number.isInteger(nowYear)?nowYear:birthYear))){if(live()){viewPending=false;postcardControl.disabled=false;postcardControl.textContent='插畫未載入，點此重試';}return;}
+   if(!(await readyPrint(Number.isInteger(nowYear)?nowYear:birthYear))){if(live()){viewPending=false;postcardControl.disabled=false;paintLetterLabel('插畫未載入，點此重試');}return;}
    if(!live())return;
    hbdSound.hit('unfold');capturePortraitInk();const rect=postcard.getBoundingClientRect(),snapshot=portraitInk;
     const sweep=stageCalendarPaper(snapshot?{left:rect.left,top:rect.top,width:rect.width,height:rect.height,nodes:snapshot.nodes,backgroundColor:getComputedStyle(postcard).backgroundColor}:null);
@@ -1782,7 +1882,7 @@ async function setPostcardView(v,{automatic=false}={}){
    postcard.dataset.view='portrait';postcard.setAttribute('data-letter-full','');bookMode=false;
   }
   if(!live())return;
-  viewPending=false;postcardControl.disabled=false;postcardControl.textContent=v?'回到信條':letterLabel();
+  viewPending=false;postcardControl.disabled=false;paintLetterLabel(v?'回到信條':letterLabel());
   postcardControl.setAttribute('aria-pressed',String(v));updateBook();capturePortraitInk();return;
  }
  if(v){
@@ -1795,7 +1895,7 @@ async function setPostcardView(v,{automatic=false}={}){
   const ok=await readyPrint(birthYear);
   if(!live())return;
   if(!crease)autoOpening=null;
-  if(!ok){if(crease)restoreLetter(crease);viewPending=false;postcardControl.disabled=false;postcardControl.textContent='插畫未載入，點此重試';syncLetterCue();syncWind();return;}
+  if(!ok){if(crease)restoreLetter(crease);viewPending=false;postcardControl.disabled=false;paintLetterLabel('插畫未載入，點此重試');syncLetterCue();syncWind();return;}
   hbdSound.hit('unfold');
   if(crease){
    if(!(await unfoldCrease(crease,live)))return;
@@ -1840,7 +1940,7 @@ async function setPostcardView(v,{automatic=false}={}){
  }
  autoOpening=null;viewPending=false;postcardControl.disabled=false;
  window.scrollTo({top:0,left:0,behavior:'instant'});
- postcardControl.textContent=v?'回到信條':letterLabel();
+ paintLetterLabel(v?'回到信條':letterLabel());
  updateBook();postcardControl.setAttribute('aria-pressed',String(v));
 }
 postcardControl.addEventListener('click',()=>setPostcardView(postcard.dataset.view!=='landscape'));
@@ -1856,16 +1956,16 @@ landscapeView.addEventListener('change',e=>{
  if(isCalendar()||!phoneView.matches)return;
  if(!e.matches&&creaseRun){restoreLetter(creaseRun);return;}
  if(!e.matches&&autoOpening===viewToken&&viewPending&&!bookMode){
-  viewToken++;autoOpening=null;viewPending=false;postcardControl.disabled=false;postcardControl.textContent=letterLabel();syncLetterCue();syncWind();return;
+  viewToken++;autoOpening=null;viewPending=false;postcardControl.disabled=false;paintLetterLabel();syncLetterCue();syncWind();return;
  }
  if(!e.matches&&bookMode)stopBookWind('橫過手機後可再開啟吹氣翻頁。');
- if(cardReady&&!bookMode&&!viewPending)postcardControl.textContent=letterLabel();
+ if(cardReady&&!bookMode&&!viewPending)paintLetterLabel();
  syncLetterCue();syncWind();
  if(cardReady&&autoOpenArmed&&e.matches&&!bookMode)void setPostcardView(true,{automatic:true});
 });
 const seal=finale.querySelector('.date-seal');
 const recipient='demo';
-// This preview has no recipient input. Keep the existing demo name and birthday scoped here.
+// Keep the public sample separate from device and gift-link profiles.
 const demoSealProfile={name:'小星',birthYear:2000,birthDate:'2000-02-27'};
 let recipientName=giftProfile?.englishName||demoSealProfile.name;
 birthYear=giftProfile?.birthYear??demoSealProfile.birthYear;
@@ -1882,7 +1982,7 @@ function sealDateLabel(year,dob){
 }
 const sealNameLine=seal.querySelector('[data-seal-part="name"]');
 seal.querySelector('[data-seal-part="birth"] textPath').textContent=sealDateLabel(birthYear,zodiacBirthDate);
-sealNameLine.querySelector('textPath').textContent=(typeof birthdayEnglishName==='string'?birthdayEnglishName:'Avery').toUpperCase();
+sealNameLine.querySelector('textPath').textContent=giftProfile?birthdayEnglishName:birthdayEnglishName.toUpperCase();
 seal.querySelector('[data-seal-part="age"]').textContent=Number.isInteger(birthYear)&&birthYear>=1901&&birthYear<=2026?String(giftProfile?.age??2026-birthYear):'';
 let fittedSealName=null;
 function fitEngravedSeal(){
@@ -2415,7 +2515,7 @@ function drawPushArrow(quad){
  g.stroke(sharedGestureArrow);g.restore();
 }
 function showPhase(p){phase=p;pushSurface.hidden=p!=='ready';layer.dataset.phase=p;layer.dataset.view=view;reset.hidden=p!=='ready'&&(p!=='done'||view==='mobile');action.hidden=p!=='ready';action.disabled=p!=='ready';action.textContent='推第一塊';hint.hidden=p==='cascade'||p==='done';
-hint.textContent={page:view==='mobile'?'從末頁下緣向上滑':'把右頁向左翻',turn:'保留原來的紙邊',ready:'沿箭頭向右推，也可輕點第一塊',cascade:'',done:''}[p]}
+hint.textContent={page:view==='mobile'?upSwipeCopy.domino:'把右頁向左翻',turn:'保留原來的紙邊',ready:'沿箭頭向右推，也可輕點第一塊',cascade:'',done:''}[p]}
 function go(){if(phase==='page'||phase==='scrub'){commit()}else if(phase==='ready'){launch=drag*.30;drag=0;start=performance.now();impactClock.start(start);showPhase('cascade')}request()}
 function replay(){hbdSound.stop();impactClock.suspend();launch=0;drag=0;gesture=null;hit=null;showPhase('page');request()}
 const text=(s,x,y,size,color='#5e4839',font='Georgia',align='center')=>{g.fillStyle=color;g.font=size+'px '+font;g.textAlign=align;g.textBaseline='middle';g.fillText(s,x,y)};
@@ -2698,7 +2798,11 @@ function clearFinishTimers(){clearTimeout(motionWait);clearTimeout(permissionWai
 function finishVisual(q=0,state='off'){
  finishSensor.dataset.motionState=state;
  const copy=laneText[state]??laneText.off;
- if(finishSensor.textContent!==copy)finishSensor.textContent=copy;
+ const swipe=copy===upSwipeCopy.carousel;
+ if(finishSensor.textContent!==copy||finishSensor.hasAttribute('data-up-swipe')!==swipe){
+  if(swipe)finishSensor.innerHTML=upSwipeContent(copy);else finishSensor.textContent=copy;
+  finishSensor.toggleAttribute('data-up-swipe',swipe);
+ }
 }
 finishLabel('開啟感應');finishVisual();
 function stopFinishSensor(){
@@ -2730,7 +2834,7 @@ function waitForFinishData(){
  motionWait=setTimeout(()=>{
   if(finishMode!=='active'||finishSeen||closeCarousel||document.hidden)return;
   stopFinishSensor();finishLabel('未收到方向資料，上滑或輕點看木馬');finishVisual(0,'no-data');
-  hint.textContent='未收到方向資料，可在方牌上向上滑，或輕點這一列。';
+  hint.textContent='未收到方向資料，可在方牌上滑或輕點這一列。';
  },2500);
 }
 function senseFinish(e){
