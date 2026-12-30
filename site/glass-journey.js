@@ -1536,6 +1536,36 @@ async function runTurn(delta,pageDuration=turnMs,windOrigin=null,holdOrigin=null
 }
 corners.forEach((el,i)=>el.addEventListener('click',e=>{if(!e.detail)turnYear(i===0?-1:1,true);}));
 room.addEventListener('keydown',e=>{const keys=isCalendar()?['ArrowUp','ArrowDown']:['ArrowRight','ArrowLeft'];if(dominoShown||!bookMode||!keys.includes(e.key))return;e.preventDefault();turnYear(e.key===keys[0]?1:-1);});
+// Solve the same projection used by the CSS hinge. At the grab point, the
+// page follows the finger in screen space rather than in angular space.
+function phoneLeafProgress(g,dy){
+ const h=g.paperHeight,depth=4300;
+ const pull=Math.max(0,dy-8),entry=smooth(pull/21);
+ const solve=(y,ratio)=>{
+  const a=ratio*y/depth;
+  return Math.atan(a)+Math.acos(Math.max(-1,Math.min(1,ratio/Math.hypot(1,a))));
+ };
+ if(g.delta<0){
+  const tip=Math.max(1,h-calendarBindingY),land=clamp(pull/Math.max(142,h*.54));
+  // The returning page is already standing behind the rings. Bring its
+  // free edge into view immediately; a short reverse gesture can still cancel.
+  const angle=solve(tip,land)-.16*(1-land);
+  return entry*(1-angle/Math.PI);
+ }
+ const span=g.paperGrip;
+ const ratio=1-pull/span;
+ return entry*solve(span,Math.max(-.77,ratio))/Math.PI;
+}
+function phoneLeafIntent(g,e){
+ const lift=g.y-e.clientY,side=Math.abs(g.x-e.clientX),distance=Math.abs(lift);
+ if(distance<=side*1.2)return 0;
+ const threshold=Math.min(64,Math.max(45,g.paperHeight*.12));
+ if(distance>=threshold)return Math.sign(lift);
+ const last=g.samples?.[0];
+ return distance>=33&&last&&e.timeStamp-last.t<=110
+   &&(last.y-e.clientY)*Math.sign(lift)>=22
+   &&Math.abs(last.y-e.clientY)/Math.max(24,e.timeStamp-last.t)>.63?Math.sign(lift):0;
+}
 function beginLeafDrag(e){
  if(drag||!bookMode||viewPending||!e.isPrimary||e.button!==0)return;
  const onCue=e.currentTarget===yrNext;
@@ -1546,13 +1576,22 @@ function beginLeafDrag(e){
  // The last sheet requires a NEW deliberate gesture after 2026 has settled.
  const finalReady=nowYear===2026&&(cal?e.pointerType==='touch':corner===corners[1]&&e.pointerType==='mouse');
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,delta:corner?(corner===corners[0]?-1:1):0,corner:Boolean(corner),mobile,cal,finalReady,progress:0,onCue};
+ if(cal){
+  const b=postcard.getBoundingClientRect();
+  drag.paperHeight=b.height;drag.paperGrip=Math.max(b.height*.34,Math.min(b.height-calendarBindingY,e.clientY-b.top-calendarBindingY));
+  drag.samples=[{t:e.timeStamp,y:e.clientY}];
+ }
  e.currentTarget.setPointerCapture(e.pointerId);
 }
 function moveLeafDrag(e){
  const g=drag;if(!g||g.id!==e.pointerId||g.mobile)return;
- if(g.cal&&!g.delta){
-  const lift=g.y-e.clientY;
-  if(Math.abs(lift)>12&&Math.abs(lift)>Math.abs(g.x-e.clientX)*1.2)g.delta=lift>0?1:-1;
+ if(g.cal){
+  while(g.samples.length&&e.timeStamp-g.samples[0].t>110)g.samples.shift();
+  g.samples.push({t:e.timeStamp,y:e.clientY});
+  if(!g.paint){
+   const lift=g.y-e.clientY,side=Math.abs(g.x-e.clientX);
+   g.delta=Math.abs(lift)>10&&Math.abs(lift)>side*1.2?Math.sign(lift):0;
+  }
  }
  if(g.cal&&!turnNav.hasAttribute('data-calendar-cue-done')){
   const lift=g.y-e.clientY;
@@ -1573,9 +1612,8 @@ function moveLeafDrag(e){
    g.old=nowYear;g.target=target;g.token=++bookToken;turning=true;activeTarget=target;if(g.cal)manualWindPause();g.paint=g.cal?prepareCalendar(g.delta,g.old,g.target):prepareLeaf(g.delta,g.old,g.target);
   }
  }
- const travel=clamp(dx/Math.max(84,g.cal?postcard.clientHeight*.48:years.clientWidth*.72));
- const next=g.cal&&!g.coda?travel*(.78+.13*travel):travel*.91;
- if(g.cal&&!g.coda){
+ const next=g.cal?phoneLeafProgress(g,dx):clamp(dx/Math.max(84,years.clientWidth*.72))*.91;
+ if(g.cal){
   const t=performance.now(),prev=g.lastMove??t,dt=t-prev;
   if(dt>=6)g.leafSpeed=(next-g.progress)/dt;
   g.lastMove=t;
@@ -1585,8 +1623,7 @@ function moveLeafDrag(e){
 }
 // Commit the same gesture whether the next illustration is decoded or still loading.
 function calendarRelease(g,e){
- const lift=g.y-e.clientY,side=Math.abs(g.x-e.clientX);
- return Math.abs(lift)>Math.max(84,postcard.clientHeight*.48)*.23/.91&&Math.abs(lift)>side*1.2?Math.sign(lift):0;
+ return phoneLeafIntent(g,e);
 }
 async function endDrag(e,cancel=false){
  const g=drag;if(!g||g.id!==e.pointerId)return;drag=null;
@@ -1600,7 +1637,7 @@ async function endDrag(e,cancel=false){
    if(advance){launchDomino(g);return;}
    await podium.retract();turnNav.removeAttribute('data-calendar-cue-drag');finishTurn(g.old,g.token);return;
   }
-  const duration=g.cal?(advance?Math.max(215,550*(1-g.progress)):245):(advance?Math.max(130,turnMs*(1-g.progress)):180);
+  const duration=g.cal?(advance?Math.max(205,510*(1-g.progress)):Math.max(155,235*Math.sqrt(g.progress))):(advance?Math.max(130,turnMs*(1-g.progress)):180);
   if(!cancel)hbdSound.paperTurn(advance?g.delta:-g.delta,duration,advance?'release':'return');
   if(g.cal){
    const remaining=(advance?1:0)-g.progress;
@@ -2125,6 +2162,11 @@ document.addEventListener('visibilitychange',()=>{syncFXVisibility();if(document
 replay.addEventListener('click',()=>{turnNav.removeAttribute('data-calendar-cue-done');turnNav.removeAttribute('data-calendar-cue-drag');hbdSound.stop();podium.hide();delete room.dataset.dominoActive;postcard.removeAttribute('data-pocket-retreat');clearCrease(creaseRun);portraitInk=null;autoOpening=null;dominoShown=false;postcard.inert=false;turnNav.inert=false;windUI.inert=false;touch=false;snowHoldAt=snowReleaseAt=moonFirstFrameAt=null;boost=0;fractureTime=0;charge=0;armed=false;releasing=false;sealOpenedAt=0;cardReady=false;letterSettling=false;letterSettleToken++;stopBookWind();windUI.hidden=true;viewToken++;viewPending=false;postcardControl.disabled=false;bookMode=false;turning=false;nowYear=null;queuedTurns=[];activeTarget=null;drag=null;years.querySelector('.portrait-leaf')?.remove();renderLayout();bookToken++;turnNav.hidden=true;years.hidden=yearLeft.hidden=bookHinge.hidden=true;delete postcard.dataset.hinged;[...postcard.getAnimations(),...bookHinge.getAnimations()].forEach(a=>a.cancel());postcard.classList.remove('reading-years','paper-out');finale.classList.remove('envelope-away');resetLeaf();postcard.hidden=true;postcardControl.hidden=true;postcard.removeAttribute('data-letter-full');postcard.removeAttribute('data-phone-unfold');delete postcard.dataset.view;postcard.style.removeProperty('--letter-reveal');postcard.style.removeProperty('--letter-pull');postcard.style.removeProperty('--letter-mask');postcard.style.removeProperty('--letter-mask-top');finale.style.removeProperty('--envelope-exit');delete room.dataset.landing;delete finale.dataset.open;for(const key of ['--seal-lift','--seal-shift','--seal-tilt','--seal-roll','--seam-beam','--lining-glow','--opening-aperture','--box-show','--box-rise','--box-angle','--box-light','--look-x','--look-y'])finale.style.removeProperty(key);finale.style.removeProperty('--seal-embers');finale.style.removeProperty('--paper-turn');seal.setAttribute('aria-expanded','false');whiteout?.reset();Object.assign(portable,{d:0,t:40,wind:0,speed:70/3.6});whiteoutCanvas.style.opacity='0';if(inspect){bridgeStart=0;setStage('bridge');return;}if(jump==='letter'&&stage==='open-letter'){setStage('closed-letter');seal.focus({preventScroll:true});return;}setStage('seal');});
 if(inspect)replay.textContent='重播跨年衔接';
 bookMotionStyle.textContent+="\n.domino-finale{position:absolute;inset:0;overflow:hidden;z-index:29;isolation:isolate;color:#48382b;outline:none;background:#080b14}\n.domino-finale[hidden],.domino-finale [hidden]{display:none!important}\n.domino-finale canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}\n.domino-finale .domino-push{position:absolute;display:block;z-index:1;padding:0;margin:0;border:0;border-radius:5px;background:transparent;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent}.domino-push:active{cursor:grabbing}.domino-push:focus-visible{outline:1px solid #62452e;outline-offset:4px}\n.domino-ink{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0;pointer-events:none;border-radius:2px}\n.domino-finale footer{z-index:2;position:absolute;left:12px;right:12px;bottom:max(20px,env(safe-area-inset-bottom));text-align:center;font:13px/1.4 system-ui;pointer-events:none}\n.domino-finale footer > div,.domino-finale label{margin-top:7px}\n.domino-finale button,.domino-finale label{pointer-events:auto}\n.domino-finale button{border:1px solid #72543c70;border-radius:999px;padding:.65em 1em;margin:2px 4px;background:#f6eedeee;color:#48382b;cursor:pointer;font:inherit}\n .domino-finale:is([data-phase=turn],[data-phase=scrub],[data-phase=retract]) footer{visibility:hidden}\n.domino-finale:is([data-phase=scrub],[data-phase=retract]){pointer-events:none}\n";
+bookMotionStyle.textContent+=`
+.domino-finale[data-mobile-leaf]{background:transparent}
+.postcard-letter[data-leaf-handoff]>:is(.book-hinge,.postcard-years,.cal-binding,.cal-punches){visibility:hidden}
+.domino-finale>.domino-binding-bridge{position:absolute;z-index:1;height:0;pointer-events:none}
+`;
 const podium=createDominoFinale(room,hbdSound,()=>{
  dominoShown=false;postcard.inert=false;turnNav.inert=false;windUI.inert=false;
  delete room.dataset.dominoActive;
@@ -2315,7 +2357,23 @@ function createDominoFinale(host,hbdSound,onExit){
  layer.innerHTML='<canvas aria-hidden="true"></canvas><div class="domino-rest-leaf domino-ink" aria-hidden="true" hidden></div><div class="domino-ink domino-first-leaf" aria-hidden="true"></div><button class="domino-push" type="button" aria-label="向右推第一塊骨牌，也可以輕點" hidden></button><footer><p class="hint" aria-live="polite"></p><div><button id="action" type="button">推第一塊</button><button id="reset" type="button">回到年歲</button></div></footer>';
  host.append(layer);
  const byId=id=>layer.querySelector('#'+id), ink=layer.querySelector('.domino-first-leaf'),rest=layer.querySelector('.domino-rest-leaf'),pushSurface=layer.querySelector('.domino-push');
- let pageFrom=null,leftPage=null,held=0,painted=0,tweenStart=null,retractDone=null;
+ let pageFrom=null,leftPage=null,held=0,painted=0,tweenStart=null,retractDone=null,calendarSource=null,calendarSourceOpacity='';
+ const bridgeBinding=document.createElement('div');bridgeBinding.className='cal-binding domino-binding-bridge';bridgeBinding.hidden=true;
+ bridgeBinding.setAttribute('aria-hidden','true');ink.after(bridgeBinding);
+ function snapshotLastPrint(source,clone){
+  const original=source.querySelector('.zodiac-art img'),copy=clone.querySelector('.zodiac-art img');
+  if(!original?.naturalWidth||!copy)return;
+  // The original print is already decoded. Copy its pixels synchronously so
+  // a second gesture never sees a blank illustration during the handoff.
+  const r=original.getBoundingClientRect(),sf=Math.min(2,devicePixelRatio||1);
+  if(!r.width||!r.height)return;
+  const art=document.createElement('canvas');art.width=Math.ceil(r.width*sf);art.height=Math.ceil(r.height*sf);
+  const scale=Math.min(art.width/original.naturalWidth,art.height/original.naturalHeight);
+  const aw=original.naturalWidth*scale,ah=original.naturalHeight*scale;
+  art.getContext('2d').drawImage(original,(art.width-aw)/2,(art.height-ah)/2,aw,ah);
+  Object.assign(art.style,{inset:'var(--print-inset)',width:'calc(100% - 2 * var(--print-inset))',height:'calc(100% - 2 * var(--print-inset))'});
+  copy.replaceWith(art);
+ }
  function placeInk(q){
   const [p0,p1,p2,p3]=q, dx1=p1[0]-p2[0],dx2=p3[0]-p2[0],dy1=p1[1]-p2[1],dy2=p3[1]-p2[1],dx3=p0[0]-p1[0]+p2[0]-p3[0],dy3=p0[1]-p1[1]+p2[1]-p3[1],det=dx1*dy2-dx2*dy1;
   const area=q.reduce((s,p,i)=>s+p[0]*q[(i+1)%4][1]-p[1]*q[(i+1)%4][0],0);
@@ -2391,20 +2449,66 @@ function book(x,y,pw,ph,k){if(k>=.999)return;const phone=view==='mobile', offset
  }else{const lf=rect(x-pw+1,y-2,pw+3,ph+5),base=rect(x-pw-5,y-1,pw*2+12,ph+9);g.shadowColor='#62432b32';g.shadowBlur=19;fill(base,'#a88a69');g.shadowColor='transparent';fill(rect(x+1,y-2,pw+3,ph+5),'#d5c2a7');fill(lf,'#f1e4ce');const spine=g.createLinearGradient(x-22,0,x+16,0);spine.addColorStop(0,'#67513a00');spine.addColorStop(.55,'#67513a45');spine.addColorStop(1,'#67513a00');fill(rect(x-22,y-2,38,ph+5),spine);text('年 歲 冊',x-pw*.52,y+ph*.29,Math.max(14,pw*.11),'#655242','"HB2U Traditional Kai", "HB2U Traditional Kai Supplement", "Noto Serif TC", serif');g.strokeStyle='#a66552';g.strokeRect(x-pw*.54-8,y+ph*.58,18,31)}
  g.restore()}
 function angle(i,t){const s=t-i*.19;if(s<=0)return 0;const contact=Math.asin(clamp((pitch-gap*.8)/length));const q=s/.19;if(q<=1){const first=i===0?launch:0;return lerp(first,contact,q*q);}const tail=ease((s-.19)/.26);return lerp(contact,i===count-1?Math.PI*.5:1.430,tail)}
+function drawMobileLeaf(raw){
+ const p=pageFrom,d=4300,axis=p.y+calendarBindingY,cx=p.x+p.w/2;
+ const theta=58*Math.PI/180*clamp(raw/.35);
+ const q=rect(p.x,p.y,p.w,p.h).map(([x,y])=>{
+  const dy=y-axis,z=dy*Math.sin(theta),factor=d/(d-z);
+  return [cx+(x-cx)*factor,axis+dy*Math.cos(theta)*factor];
+ });
+ const target=mosaic.first(w,h,0),settle=ease((raw-.29)/.71);
+ const sheet=q.map((v,i)=>mix(v,target[(i+1)%4],settle));
+ const ground=ease((raw-.22)/.78);
+ g.clearRect(0,0,w,h);
+ if(ground>0){
+  g.save();
+  // Same paper gradient used by the settled domino board; start transparent,
+  // so there is no navy-to-navy jump on the first finger movement.
+  const bg=g.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#fbf5e7');bg.addColorStop(1,'#e9dcc4');
+  g.globalAlpha=ground;g.fillStyle=bg;g.fillRect(0,0,w,h);g.restore();
+ }
+ const arrivals=ease((raw-.56)/.44);
+ if(arrivals>0){g.save();g.globalAlpha=arrivals;mosaic.draw({w,h,intro:arrivals,substrate:false});g.restore();}
+ const thickness=4.5*ease((raw-.36)/.64);
+ if(thickness>.01){
+  const [tl,tr,br,bl]=sheet;
+  const offset=([x,y])=>[x+thickness*.78,y+thickness*.40];
+  fill([tr,offset(tr),offset(br),br],'#cfba95');
+  fill([bl,br,offset(br),offset(bl)],'#b09872');
+ }
+ fill(sheet,'#eee1c5');
+ placeInk(sheet);
+ if(calendarSource){
+  calendarSource.setAttribute('data-leaf-handoff','');
+  bridgeBinding.style.opacity=String(1-ease((raw-.30)/.24));
+  calendarSource.style.opacity=String(1-ease((raw-.21)/.39));
+ }
+}
 function draw(now){
  frame=0;const t=(now-start)/1000,fast=reduce.matches;
  const fall=phase==='cascade'?impactClock.step(now,{fast,hidden:document.hidden}):null;
  if(fall&&layer.dataset.cascadeContact!==String(fall.count))layer.dataset.cascadeContact=String(fall.count);
- const ms=fast?120:1120;
+ const mobileLeaf=view==='mobile'&&pageFrom;
+ const ms=fast?120:mobileLeaf?Math.max(575,1030*(1-held)):1120;
  if((phase==='turn'||phase==='retract')&&tweenStart===null)tweenStart=now;
  const elapsed=Math.max(0,now-(tweenStart??now));
- const raw=phase==='page'?0:phase==='scrub'?held:phase==='turn'?clamp(held+elapsed/ms):phase==='retract'?held*(1-ease(elapsed/180)):1;
- if(phase==='retract'&&elapsed>=180){hide();return;}
+ const returnMs=mobileLeaf?235:180;
+ const raw=phase==='page'?0:phase==='scrub'?held:phase==='turn'
+  ?(mobileLeaf?held+(1-held)*ease(elapsed/ms):clamp(held+elapsed/ms))
+  :phase==='retract'?held*(1-ease(elapsed/returnMs)):1;
+ if(phase==='retract'&&elapsed>=returnMs){hide();return;}
  painted=raw;
  let k=ease(raw),tf=fall?.time??(phase==='done'?3:0),f=fast?0:ease(tf/2.25);
  
  if(phase==='turn'&&k>=1){hbdSound.hit('settle');showPhase('ready');k=1}
  if(fall?.complete){hbdSound.hit('reveal');showPhase('done');scheduleCarouselWarm();}
+ if(mobileLeaf&&raw<1){
+  g.setTransform(dpr,0,0,dpr,0,0);ink.style.visibility='hidden';drawMobileLeaf(raw);
+  if(phase==='turn'||phase==='retract')request();
+  return;
+ }
+ if(calendarSource&&calendarSource.style.opacity!=='0')calendarSource.style.opacity='0';
+ if(mobileLeaf)bridgeBinding.hidden=true;
  g.setTransform(dpr,0,0,dpr,0,0);const bg=g.createRadialGradient(w*.34,h*.25,0,w*.47,h*.50,Math.max(w,h)*.78);const grade=ease(k),tone=(a,b)=>'rgb('+a.map((x,i)=>Math.round(lerp(x,b[i],grade))).join(',')+')';bg.addColorStop(0,tone([27,36,57],[244,236,223]));bg.addColorStop(.57,tone([11,19,33],[232,217,196]));bg.addColorStop(1,tone([7,9,16],[208,183,154]));g.fillStyle=bg;g.fillRect(0,0,w,h);
  if(phase==='turn'){g.globalAlpha=1;}const phone=view==='mobile', projected=camera(ease(k),f,0),height=Math.min(h*(phone?.49:.57),w*(phone?1.08:.52)),pw=height*.615, xx=w*.5+(phone?-pw/2:0), yy=h*.47-height/2, page=pageFrom?rect(pageFrom.x,pageFrom.y,pageFrom.w,pageFrom.h):rect(xx,yy,pw,height);
  ink.style.visibility='hidden';const push=phase==='ready'?drag:0;
@@ -2774,10 +2878,13 @@ action.addEventListener('click',go);reset.addEventListener('click',()=>{hide();o
  function hide(){
   closeCarousel?.();stopFinishSensor();clearCarouselWarm();
   impactClock.suspend();if(frame)cancelAnimationFrame(frame);frame=0;
-  layer.hidden=true;layer.setAttribute('aria-hidden','true');ink.replaceChildren();rest.replaceChildren();rest.hidden=true;pageFrom=leftPage=null;gesture=null;drag=launch=0;
+  layer.hidden=true;layer.setAttribute('aria-hidden','true');layer.removeAttribute('data-mobile-leaf');
+  bridgeBinding.hidden=true;bridgeBinding.replaceChildren();
+  if(calendarSource){calendarSource.removeAttribute('data-leaf-handoff');calendarSource.style.opacity=calendarSourceOpacity;calendarSource=null;}
+  ink.replaceChildren();rest.replaceChildren();rest.hidden=true;pageFrom=leftPage=null;gesture=null;drag=launch=0;
   const done=retractDone;retractDone=null;done?.();
  }
- function scrub(progress){if(phase==='scrub'){held=clamp(progress)*.72;request();}}
+ function scrub(progress){if(phase==='scrub'){held=view==='mobile'?Math.min(.35,clamp(progress)*.35*180/58):clamp(progress)*.72;request();}}
  function commit(){
   if(phase!=='page'&&phase!=='scrub')return;
   // Start from the last actually painted pose, not an unpainted pointer event.
@@ -2801,6 +2908,14 @@ action.addEventListener('click',go);reset.addEventListener('click',()=>{hide();o
    Object.assign(rest.style,{left:x+'px',top:y+'px',width:half+'px',height:box.height+'px',transform:'none'});rest.replaceChildren(leftClone);rest.hidden=false;
    for(const cur of [leftClone,clone])cur.style.setProperty('width',box.width+'px','important');
    clone.style.setProperty('left',(-half)+'px','important');
+  }
+  if(phone){
+   snapshotLastPrint(source,clone);
+   calendarSource=source;calendarSourceOpacity=source.style.opacity;layer.setAttribute('data-mobile-leaf','');
+   bridgeBinding.innerHTML=calBinding.innerHTML+calendarHoles();
+   bridgeBinding.hidden=false;
+   Object.assign(bridgeBinding.style,{display:'block',left:x+'px',top:y+'px',width:half+'px',opacity:'1'});
+   bridgeBinding.style.setProperty('--cal-bind-y',calendarBindingY+'px');
   }
   ink.style.width=half+'px';ink.style.height=box.height+'px';ink.replaceChildren(clone);
   if(interactive){layer.setAttribute('aria-hidden','true');showPhase('scrub');layout();}
