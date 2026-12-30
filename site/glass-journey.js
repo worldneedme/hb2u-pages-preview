@@ -369,7 +369,8 @@ const enter=new URLSearchParams(giftProfile?'':location.search), carry=enter.get
 const rawDemoName=new URLSearchParams(location.hash.slice(1)).get('demo-name')||'';
 const safeDemoName=[...rawDemoName.normalize('NFC').replace(/[^\p{Script=Latin}\p{Mark} '’.-]/gu,'').trim().replace(/\s+/g,' ')].slice(0,50).join('');
 const editedEnglishName=/\p{Script=Latin}/u.test(safeDemoName)?safeDemoName:'';
-const birthdayEnglishName=giftProfile?.englishName||editedEnglishName||'';
+const previewSalutation='Zoe Xia',previewBirthYear=1999;
+const birthdayEnglishName=giftProfile?.englishName||editedEnglishName||previewSalutation;
 const embedded=enter.get('embedded')==='1'&&window.parent!==window;
 const jumpParam=enter.get('scene');
 const jump=['bridge-review','glass','snow','moon','earth','letter'].includes(jumpParam)?jumpParam:null;
@@ -474,15 +475,18 @@ const letterRecipient=document.createElement('bdi');
 letterRecipient.className='letter-recipient';letterRecipient.lang='en';letterRecipient.dir='ltr';
 letterRecipient.textContent=birthdayEnglishName;letterRecipient.hidden=!birthdayEnglishName;
 postcard.querySelector('.postcard-eyebrow').after(letterRecipient);
-if(giftProfile){
- const wish=postcard.querySelector('.postcard-copy p'), date=postcard.querySelector('.postcard-date');
- const year=postcard.querySelector('.postcard-eyebrow'), map='零一二三四五六七八九';
+{
+ const date=postcard.querySelector('.postcard-date'),year=postcard.querySelector('.postcard-eyebrow'),map='零一二三四五六七八九';
+ const start=giftProfile?.birthYear??previewBirthYear;
  postcard.setAttribute('data-personalized','');
- year.textContent='出生 · '+[...String(giftProfile.birthYear)].map(n=>map[Number(n)]).join('');
- year.setAttribute('aria-label','出生年份 '+giftProfile.birthYear);
- date.setAttribute('aria-label','本次生日 '+giftProfile.celebrationDate);
- wish.replaceChildren(giftProfile.wish[0],document.createElement('br'),giftProfile.wish[1]);
- date.textContent=giftProfile.celebrationDate.slice(5).split('-').map(Number).join('.');
+ year.textContent='出生 · '+[...String(start)].map(n=>map[Number(n)]).join('');
+ year.setAttribute('aria-label','出生年份 '+start);
+ if(giftProfile){
+  const wish=postcard.querySelector('.postcard-copy p');
+  date.setAttribute('aria-label','本次生日 '+giftProfile.celebrationDate);
+  wish.replaceChildren(giftProfile.wish[0],document.createElement('br'),giftProfile.wish[1]);
+  date.textContent=giftProfile.celebrationDate.slice(5).split('-').map(Number).join('.');
+ }else{date.textContent='';date.hidden=true;}
 }
 
 if(document.fonts)queueMicrotask(()=>{
@@ -715,7 +719,7 @@ const gestureArrowPath='M-11 5C-9-6-2-8 10-2M4-7 10-2 3 1';
 const sharedGestureArrow=new Path2D(gestureArrowPath);
 const gestureArrow=(angle,cls='')=>'<svg class="'+cls+'" viewBox="-13 -13 26 26" aria-hidden="true" focusable="false"><path d="'+gestureArrowPath+'" transform="rotate('+angle+')" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const upSwipeCopy=Object.freeze({open:'上滑開啟年歲冊',page:'上滑翻頁',domino:'上滑查看骨牌',carousel:'上滑或輕點'});
-const upSwipeGlyph=()=>gestureArrow(-90,'up-swipe-glyph hbd-cue-icon');
+const upSwipeGlyph=()=>gestureArrow(-90,'up-swipe-glyph hbd-cue-icon').replace('stroke-width="1.45"','stroke-width="1.22"');
 const upSwipeContent=text=>upSwipeGlyph()+'<span data-swipe-caption>'+text+'</span>';
 function paintLetterLabel(text=letterLabel()){
  const direction=isCalendar()&&text===upSwipeCopy.open;
@@ -831,6 +835,68 @@ gestureCueStyle.textContent=`
 @media(prefers-reduced-motion:reduce){.carousel-recipient{transition:none}}
 `;
 document.head.append(gestureCueStyle);
+const sceneCuePalette=document.createElement('style');
+sceneCuePalette.textContent=`
+/* One optical system: contrast comes from ink and a hairline, not a fill. */
+.room{
+ --guide-on-dark:#f3e4c9;--guide-on-paper:#41483f;
+ --tap-dark-ink:#f1e5cf;--tap-dark-line:#cabca580;--tap-dark-press:#e6ddcc1a;
+ --tap-paper-ink:#514738;--tap-paper-line:#9a87687d;--tap-paper-press:#7b624218;
+}
+.room .up-swipe-glyph{width:17px!important;height:17px!important}
+.room .postcard-turn[data-up-swipe],.room .domino-finale .end-lane[data-up-swipe]{color:var(--guide-on-paper)!important}
+.room .year-nav .year-next[data-vertical-turn]{color:var(--guide-on-dark)!important}
+.room[data-journey=snow] .caption[data-hbd-cue-status]{
+ color:#fff6e4;
+ text-shadow:0 1px 1px #121823,0 0 4px #090e17,0 0 9px #090e17;
+}
+.room[data-calendar][data-book=true]:not([data-domino-active]){
+ --cal-tools-y:min(calc(var(--cal-c) + var(--cal-h)/2 + 55px),calc(100% - max(50px,calc(env(safe-area-inset-bottom) + 46px))));
+}
+.room[data-calendar][data-book=true]:not([data-domino-active]) .year-nav{
+ top:min(calc(var(--cal-c) + var(--cal-h)/2 + 11px),calc(var(--cal-tools-y) - 44px));
+}
+.room[data-calendar][data-book=true]:not([data-domino-active]) .postcard-turn:not([data-up-swipe]){
+ top:var(--cal-tools-y);left:calc(50% - 17px);translate:-100% 0;width:86px;min-width:86px!important;
+}
+.room[data-calendar][data-book=true]:not([data-domino-active]) .book-wind{
+ top:var(--cal-tools-y);bottom:auto;left:calc(50% - 7px);translate:none;justify-items:start;text-align:left;
+}
+.room[data-calendar][data-book=true]:not([data-domino-active]) .book-wind button:not(.book-wind-test){
+ width:110px;min-width:110px!important;
+}
+.room[data-calendar][data-book=true] .book-wind .book-wind-status{
+ max-width:min(127px,calc(50vw - 16px));font-size:10px;line-height:1.3;color:#e0d5bf;white-space:normal;
+}
+.room[data-calendar][data-journey=closed-letter] .envelope-tap-cue[data-hbd-cue],
+.room[data-calendar][data-book=true]:not([data-domino-active]) .postcard-turn:not([data-up-swipe]),
+.room[data-calendar][data-book=true]:not([data-domino-active]) .book-wind button:not(.book-wind-test){
+ color:var(--tap-dark-ink)!important;
+}
+.room[data-calendar][data-journey=closed-letter] .envelope-tap-cue[data-hbd-cue]::after,
+.room[data-calendar][data-book=true]:not([data-domino-active]) .postcard-turn:not([data-up-swipe])::after,
+.room[data-calendar][data-book=true]:not([data-domino-active]) .book-wind button:not(.book-wind-test)::after{
+ border-color:var(--tap-dark-line);background:transparent;box-shadow:none;
+}
+.room[data-calendar][data-journey=closed-letter] .envelope-tap-cue[data-hbd-cue]:active::after,
+.room[data-calendar][data-book=true]:not([data-domino-active]) .postcard-turn:not([data-up-swipe]):active::after,
+.room[data-calendar][data-book=true]:not([data-domino-active]) .book-wind button:not(.book-wind-test):active::after{
+ background:var(--tap-dark-press);
+}
+.room .domino-finale button:is(#action,#reset,.end-lane:not([data-up-swipe])),
+.room button.hbd-carousel-replay{color:var(--tap-paper-ink)!important}
+.room .domino-finale button:is(#action,#reset,.end-lane:not([data-up-swipe]))::after,
+.room button.hbd-carousel-replay::after{
+ border-color:var(--tap-paper-line);background:transparent;box-shadow:none;
+}
+.room .domino-finale button:is(#action,#reset,.end-lane:not([data-up-swipe])):active::after,
+.room button.hbd-carousel-replay:active::after{background:var(--tap-paper-press)}
+.domino-finale .board-swipe-cue{position:absolute;left:50%;bottom:max(68px,calc(env(safe-area-inset-bottom) + 60px));translate:-50% 0;
+ z-index:2;display:inline-flex;gap:4px;align-items:center;margin:0;
+ color:var(--guide-on-paper);font:500 12px/1.2 system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap;pointer-events:none}
+.domino-finale .board-swipe-cue[hidden]{display:none!important}
+`;
+document.head.append(sceneCuePalette);
 const envelopeTapCue=document.createElement('button');
 envelopeTapCue.type='button';envelopeTapCue.className='envelope-tap-cue';envelopeTapCue.setAttribute('data-hbd-cue','');
 envelopeTapCue.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M8.9 13.1V6.7a1.55 1.55 0 0 1 3.1 0v5.1l.9-.4a1.65 1.65 0 0 1 2.15.7l.55-.18a1.6 1.6 0 0 1 1.9.82 1.5 1.5 0 0 1 2.05 1.4v1.22a5.1 5.1 0 0 1-5.1 5.1h-1.2c-1.25 0-2.43-.48-3.31-1.35L6.2 15.4a1.55 1.55 0 0 1 2.15-2.23l.55.54Z"/><path d="M5.1 6.1 3.7 5.4M7 3.7 6.5 2.3M14.5 4.2l1.05-.95"/></svg><span>輕觸開信封</span>';
@@ -873,7 +939,7 @@ bookMotionStyle.textContent+=`
  transition:opacity .15s ease-out;
 }
 .room[data-calendar][data-book=true] .year-nav[data-calendar-cue-drag] .year-next[data-vertical-turn],
-.room[data-calendar][data-book=true] .year-nav[data-calendar-cue-done] .year-next[data-vertical-turn]:not(:focus-visible){
+.room[data-calendar][data-book=true] .year-nav[data-calendar-cue-done]:not([data-calendar-cue-landmark]) .year-next[data-vertical-turn]:not(:focus-visible){
  opacity:0;pointer-events:none;
 }
 .room[data-calendar][data-book=true]:not([data-domino-active]) .postcard-turn{
@@ -1259,6 +1325,9 @@ function updateBook(){
  yrOpen.hidden=true;
  yrPrev.hidden=yrNext.hidden=!bookMode;
  const last=nowYear===2026&&!turning;
+ // One quiet cue on the birth and closing pages; ordinary years stay clean
+ // after the first intentional swipe. Returning to birth restores the cue.
+ turnNav.toggleAttribute('data-calendar-cue-landmark',isCalendar()&&bookMode&&!turning&&(nowYear===birthYear||last));
  syncYearControlBoundaries();
  const swipeCaption=yrNext.querySelector('[data-swipe-caption]');
  if(swipeCaption){const text=last?upSwipeCopy.domino:upSwipeCopy.page;if(swipeCaption.textContent!==text)swipeCaption.textContent=text;}
@@ -1270,7 +1339,12 @@ function updateBook(){
   // belong to prepareCalendar, not to a queued control's settled year.
   if(isCalendar()&&!calTurn.hidden)return;
   const currentAnimal=years.querySelector('.zodiac-art');if(currentAnimal.dataset.year!==String(nowYear))paintPrint(nowYear);
-  paintYearLabel(nowYear);years.querySelector('.year-number').textContent=String(nowYear);years.querySelector('.year-count').textContent=nowYear===birthYear?'出生 · 起點':(nowYear-birthYear)+' / '+(2026-birthYear);
+  paintYearLabel(nowYear);
+  const yearText=years.querySelector('.year-number'),birthday=birthdayInYear(nowYear,giftProfile);
+  yearText.textContent=String(nowYear);
+  if(birthday){yearText.dataset.anniversary=birthday;yearText.setAttribute('aria-label',birthday);}
+  else {delete yearText.dataset.anniversary;yearText.removeAttribute('aria-label');}
+  years.querySelector('.year-count').textContent=nowYear===birthYear?'出生 · 起點':(nowYear-birthYear)+' / '+(2026-birthYear);
  }
 }
 yrOpen.addEventListener('click',()=>{bookMode=!bookMode;turning=false;bookToken++;resetLeaf();if(bookMode)nowYear=birthYear;updateBook();if(bookMode&&!yrNext.disabled)yrNext.focus({preventScroll:true});});
@@ -1472,9 +1546,19 @@ const ageLetters=Object.freeze([
  "若今天最想做的是聽一會兒雨，那就把雨聲好好聽完。",
  "不管這本書翻到多厚，這一頁仍寫的是你，不是那個數字。"
 ]);
+function birthdayInYear(y,p){
+ if(!p?.birthDate||!Number.isInteger(y))return '';
+ const [,m,d]=p.birthDate.split('-');
+ const date=new Date(Date.UTC(y,Number(m)-1,Number(d)));
+ return date.getUTCMonth()===Number(m)-1?y+'-'+m+'-'+d:y+'-03-01';
+}
+function dedicationFor(name){
+ const recipient=String(name??'').trim();
+ return recipient?'致 '+recipient:'';
+}
 function yearLabels(y){
  const age=y-birthYear;
- return {name:recipientName,age:age===0?'出生':ageChars(age)+'歲',note:ageLetters[age]??''};
+ return {dedication:dedicationFor(recipientName),age:age===0?'出生':ageChars(age)+'歲',note:ageLetters[age]??''};
 }
 function sealForAge(y){
  const label=y===birthYear?'出生':ageChars(y-birthYear), chars=Array.from(label);
@@ -1487,7 +1571,7 @@ function sealForAge(y){
 }
 function fillPersonalPage(el,y){
  const d=yearLabels(y);
- el.querySelector('.year-left-label').textContent=d.name?'致 '+d.name:'';
+ el.querySelector('.year-left-label').textContent=d.dedication;
  el.querySelector('.year-left-number').innerHTML=sealForAge(y);
  el.querySelector('.year-left-age').innerHTML=yearHeading(y);
  const n=el.querySelector('.year-left-note');const stanza=['願你問了好多個為什麼，還有人願意慢慢聽。','願喜歡的日子不只在假期，也在某個平常的星期二。'].includes(d.note);n.textContent=stanza?d.note.replace('，','，\n'):d.note;n.hidden=!d.note;
@@ -1799,7 +1883,7 @@ function moveLeafDrag(e){
    g.delta=Math.abs(lift)>10&&Math.abs(lift)>side*1.2?Math.sign(lift):0;
   }
  }
- if(g.cal&&!turnNav.hasAttribute('data-calendar-cue-done')){
+ if(g.cal&&(!turnNav.hasAttribute('data-calendar-cue-done')||turnNav.hasAttribute('data-calendar-cue-landmark'))){
   const lift=g.y-e.clientY;
   turnNav.toggleAttribute('data-calendar-cue-drag',g.delta>0&&lift>12&&lift>Math.abs(g.x-e.clientX)*1.2);
  }
@@ -2072,7 +2156,7 @@ landscapeView.addEventListener('change',e=>{
 const seal=finale.querySelector('.date-seal');
 const recipient='demo';
 // Keep the public sample separate from device and gift-link profiles.
-const demoSealProfile={birthYear:2000,birthDate:'2000-02-27'};
+const demoSealProfile={birthYear:previewBirthYear,birthDate:null};
 const recipientName=birthdayEnglishName;
 birthYear=giftProfile?.birthYear??demoSealProfile.birthYear;
 zodiacBirthDate=giftProfile?.birthDate||demoSealProfile.birthDate;
@@ -2813,6 +2897,8 @@ bookMotionStyle.textContent+=`
 
 `;
 const finishSensor=document.createElement('button');finishSensor.type='button';finishSensor.className='end-lane';finishSensor.setAttribute('data-hbd-cue','');finishSensor.dataset.carouselSensor='';finishSensor.hidden=true;reset.before(finishSensor);
+const boardSwipeCue=document.createElement('p');boardSwipeCue.className='board-swipe-cue';boardSwipeCue.lang='zh-Hant';boardSwipeCue.hidden=true;
+ boardSwipeCue.innerHTML=upSwipeContent('上滑看木馬');layer.insertBefore(boardSwipeCue,layer.querySelector('footer'));
 const mobileBoard=document.createElement('div');mobileBoard.className='end-mobile-board';mobileBoard.dataset.carouselSwipe='';mobileBoard.setAttribute('aria-hidden','true');mobileBoard.hidden=true;layer.insertBefore(mobileBoard,layer.querySelector('footer'));
 const laneText={off:'開啟感應',permission:'等待授權',waiting:'抬起手機',tracking:'抬起手機',hold:'抬起手機','no-data':'上滑或輕點',denied:'上滑或輕點',unavailable:'上滑或輕點',loading:'準備木馬',retry:'再試一次'};
 function finishLabel(value){finishSensor.setAttribute('aria-label',value);}
@@ -2912,6 +2998,7 @@ function finishVisual(q=0,state='off'){
   if(swipe){delete finishSensor.dataset.gestureGlyph;finishSensor.innerHTML=upSwipeContent(copy);}else setCueContent(finishSensor,copy,'tilt');
   finishSensor.toggleAttribute('data-up-swipe',swipe);
  }
+ boardSwipeCue.hidden=!isLandedMobile()||swipe||['loading','hold','permission'].includes(state);
 }
 finishLabel('開啟感應');finishVisual();
 function stopFinishSensor(){
@@ -2922,6 +3009,8 @@ function stopFinishSensor(){
 }
 function syncFinishSensor(){
  syncEndBack();syncDesktopLift();const show=isLandedMobile();finishSensor.hidden=mobileBoard.hidden=!show;
+ const state=finishSensor.dataset.motionState;
+ boardSwipeCue.hidden=!show||finishSensor.hasAttribute('data-up-swipe')||['loading','hold','permission'].includes(state);
  if(!show){clearMobileGrip();if(finishMode)stopFinishSensor();return;}
  if(!closeCarousel&&!canFinishSensor()){finishSensor.disabled=false;finishLabel('上滑或輕點，直接看木馬');finishVisual(0,'unavailable');}
 }
