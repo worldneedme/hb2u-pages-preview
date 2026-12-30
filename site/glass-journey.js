@@ -1021,6 +1021,15 @@ giltType.textContent=`
   .room .reading-years .dedication-page :is(.gilt-dedication-prefix,.gilt-dedication-name,.year-left-note){background:none;color:#4d3316;filter:none;animation:none}
  }
 }
+/* Draw the approved signature as an accessible vector, not font or CSS-masked text. */
+.room .reading-years .dedication-page .year-left-label:has(.vector-dedication){align-items:center}
+.room .reading-years .dedication-page .gilt-dedication-name.vector-dedication{
+ display:inline-flex;align-items:center;position:relative;flex:none;
+ margin:-.27em 0 -.25em -.06em;padding:0;
+ background:none;filter:none;animation:none;
+}
+.calendar-inlay-vector{display:block;width:auto;height:clamp(22px,8.8cqw,33px);overflow:visible}
+@media(forced-colors:active){.calendar-inlay-vector path{fill:CanvasText;stroke:CanvasText}}
 .room[data-calendar][data-book=true]:not([data-domino-active]) .book-wind button:not(.book-wind-test){
  box-sizing:border-box;padding-inline:6px;letter-spacing:0;
 }
@@ -1029,6 +1038,29 @@ giltType.textContent=`
 }
 `;
 document.head.append(giltType);
+const signatureDefs=document.createElementNS('http://www.w3.org/2000/svg','svg');
+signatureDefs.setAttribute('aria-hidden','true');
+signatureDefs.setAttribute('width','0');signatureDefs.setAttribute('height','0');
+signatureDefs.style.cssText='position:absolute;width:0;height:0;pointer-events:none';
+signatureDefs.innerHTML='<defs><linearGradient id="hbd-calendar-inlay" x1="16%" x2="90%" y1="1%" y2="98%">'+
+ '<stop offset="0" stop-color="#765022"/><stop offset=".33" stop-color="#b88136"/><stop offset=".49" stop-color="#c69249"/><stop offset=".55" stop-color="#83521e"/><stop offset=".77" stop-color="#966325"/><stop offset="1" stop-color="#563616"/></linearGradient></defs>';
+room.prepend(signatureDefs);
+const signedZoePath='M120 40Q97 40 71.5 30Q46 20 28.5 -1.5Q11 -23 11 -55Q11 -94 37.5 -117Q64 -140 107 -140Q148 -140 196.5 -117.5Q245 -95 299 -60Q329 -90 363 -130Q397 -170 432 -213.5Q467 -257 499.5 -298.5Q532 -340 560 -374Q649 -482 722.5 -554.5Q796 -627 852 -673Q791 -690 712 -702.5Q633 -715 532 -715Q463 -715 412.5 -696Q362 -677 334.5 -648Q307 -619 307 -588Q307 -560 324.5 -545Q342 -530 355 -521Q367 -514 367 -509Q367 -502 355 -502Q334 -502 315.5 -518Q297 -534 285 -558.5Q273 -583 273 -609Q273 -660 307 -696Q341 -732 396 -750.5Q451 -769 514 -769Q577 -769 640 -755Q703 -741 762 -722.5Q821 -704 871 -688Q888 -701 911 -718.5Q934 -736 962.5 -749.5Q991 -763 1023 -763Q1050 -763 1066 -749.5Q1082 -736 1082 -716Q1082 -685 1055.5 -666Q1029 -647 993 -647Q971 -647 944.5 -651.5Q918 -656 888 -663Q861 -639 828.5 -600.5Q796 -562 761.5 -516.5Q727 -471 693.5 -426.5Q660 -382 631 -346Q575 -277 518 -219.5Q461 -162 410 -118Q359 -74 322 -44Q365 -20 420.5 13.5Q476 47 537 79.5Q598 112 658.5 133.5Q719 155 771 155Q820 155 865.5 146.5Q911 138 942.5 115.5Q974 93 980 52Q983 29 993 29Q998 29 1002 36.5Q1006 44 1004 66Q1003 81 993 105Q983 129 958.5 153.5Q934 178 890 195Q846 212 776 212Q715 212 657.5 192.5Q600 173 547 142.5Q494 112 448 79Q402 46 365 17.5Q328 -11 302 -26Q249 12 201.5 26Q154 40 120 40ZM995 -662Q1018 -662 1035.5 -673Q1053 -684 1053 -709Q1053 -723 1042 -732Q1031 -741 1015 -741Q993 -741 965.5 -724.5Q938 -708 903 -679Q930 -672 953 -667Q976 -662 995 -662ZM145 8Q180 8 217.5 -9.5Q255 -27 277 -46Q277 -46 267 -53Q257 -60 249 -64Q212 -87 182 -96.5Q152 -106 132 -106Q95 -106 76 -89Q57 -72 57 -52Q57 -30 79 -11Q101 8 145 8ZM770 0Q729 0 709.5 -29.5Q690 -59 690 -101Q690 -140 705 -182Q721 -228 749.5 -266Q778 -304 812.5 -327.5Q847 -351 881 -351Q922 -351 941.5 -323Q961 -295 961 -252Q961 -222 951 -189Q941 -156 924 -124Q937 -111 961 -111Q989 -111 1009 -129Q1029 -147 1048 -193Q1060 -193 1060 -184Q1041 -138 1016.5 -116.5Q992 -95 954 -96Q931 -96 916 -109Q888 -63 849.5 -31.5Q811 0 770 0ZM784 -22Q807 -22 830 -41.5Q853 -61 872 -86Q891 -111 899 -129Q883 -158 880.5 -172.5Q878 -187 878 -194Q878 -213 888 -223Q898 -233 908 -233Q922 -233 932 -221Q934 -232 935 -241.5Q936 -251 936 -260Q936 -286 926.5 -302.5Q917 -319 897 -319Q876 -319 853 -301Q830 -283 809.5 -253Q789 -223 774 -186Q761 -155 754 -127.5Q747 -100 747 -77Q747 -52 756 -37Q765 -22 784 -22ZM1120 4Q1083 4 1053.5 -20Q1024 -44 1024 -93Q1024 -134 1042.5 -180Q1061 -226 1091.5 -266.5Q1122 -307 1159.5 -332.5Q1197 -358 1235 -358Q1254 -358 1272 -347Q1290 -336 1290 -309Q1290 -284 1271 -254Q1252 -224 1217 -198Q1202 -187 1179 -177Q1156 -167 1133 -160.5Q1110 -154 1095 -154Q1090 -142 1085.5 -122Q1081 -102 1081 -81Q1081 -56 1091 -36Q1101 -16 1128 -16Q1161 -16 1189.5 -35Q1218 -54 1240.5 -83Q1263 -112 1279 -142Q1295 -172 1304 -193Q1316 -193 1316 -184Q1303 -156 1286.5 -123Q1270 -90 1247.5 -61.5Q1225 -33 1193.5 -14.5Q1162 4 1120 4ZM1102 -172Q1116 -172 1149 -182.5Q1182 -193 1209 -216Q1235 -239 1249 -266.5Q1263 -294 1263 -313Q1263 -335 1247 -335Q1235 -335 1214 -319Q1193 -303 1162 -265Q1143 -241 1126 -213Q1109 -185 1102 -172ZM1306 226Q1294 226 1294 213Q1294 196 1313 170Q1392 60 1490.5 -40Q1589 -140 1697.5 -229.5Q1806 -319 1916 -397V-445Q1916 -519 1912.5 -567.5Q1909 -616 1901 -649Q1891 -696 1863 -715Q1835 -734 1798 -734Q1774 -734 1748 -727Q1722 -720 1696 -708Q1654 -689 1615 -650Q1576 -611 1541 -576Q1540 -575 1536 -575Q1531 -575 1524 -578.5Q1517 -582 1517 -590Q1517 -597 1525 -608Q1528 -613 1549.5 -632.5Q1571 -652 1605 -677Q1639 -702 1681 -726Q1723 -750 1767 -766Q1811 -782 1852 -782Q1878 -782 1901.5 -774Q1925 -766 1944 -748Q1961 -733 1971 -688.5Q1981 -644 1985 -581.5Q1989 -519 1988 -449Q2088 -520 2174 -576.5Q2260 -633 2329 -682Q2398 -731 2445 -777Q2474 -805 2498 -819Q2522 -833 2532 -833Q2540 -833 2540 -826Q2540 -820 2530.5 -806.5Q2521 -793 2500 -772Q2463 -736 2387.5 -683.5Q2312 -631 2210 -563Q2108 -495 1990 -410Q1989 -376 1988.5 -340.5Q1988 -305 1988 -271Q1988 -204 1991 -147.5Q1994 -91 2002 -60Q2014 -15 2035 5.5Q2056 26 2081 26Q2128 26 2178 -32.5Q2228 -91 2266 -193Q2278 -193 2278 -184Q2242 -89 2198 -28Q2154 33 2108.5 61.5Q2063 90 2024 90Q1987 90 1959.5 63Q1932 36 1921 -15Q1917 -34 1915 -66.5Q1913 -99 1913 -148Q1913 -194 1914.5 -247.5Q1916 -301 1917 -358Q1811 -282 1710 -198Q1609 -114 1521.5 -22.5Q1434 69 1369 170Q1349 201 1333 213.5Q1317 226 1306 226ZM2294 0Q2257 0 2242 -21.5Q2227 -43 2227 -71Q2227 -86 2230.5 -101.5Q2234 -117 2239 -130L2306 -301Q2309 -309 2309 -315Q2309 -325 2304 -332.5Q2299 -340 2297 -343L2352 -345Q2367 -346 2373.5 -341.5Q2380 -337 2380 -331Q2380 -325 2373 -309Q2363 -285 2346 -249Q2329 -213 2312.5 -175Q2296 -137 2284.5 -104Q2273 -71 2273 -53Q2273 -40 2279.5 -31Q2286 -22 2302 -22Q2323 -22 2343.5 -38.5Q2364 -55 2382 -81Q2400 -107 2415.5 -137Q2431 -167 2442 -193Q2454 -193 2454 -184Q2444 -159 2428 -127Q2412 -95 2391.5 -66.5Q2371 -38 2346.5 -19Q2322 0 2294 0ZM2383 -407Q2370 -407 2360.5 -417Q2351 -427 2351 -441Q2351 -458 2365 -471.5Q2379 -485 2396 -485Q2410 -485 2420 -476Q2430 -467 2430 -453Q2430 -435 2416 -421Q2402 -407 2383 -407ZM2659 3Q2636 3 2618.5 -10Q2601 -23 2601 -63Q2601 -80 2603.5 -95Q2606 -110 2610 -127Q2601 -112 2585 -90Q2569 -68 2549.5 -47Q2530 -26 2509.5 -12Q2489 2 2471 2Q2445 2 2429 -21.5Q2413 -45 2413 -83Q2413 -124 2432 -171Q2451 -218 2484 -261Q2517 -304 2560 -331Q2603 -358 2650 -358Q2673 -358 2694 -350.5Q2715 -343 2731 -326Q2738 -319 2738 -310Q2738 -304 2733 -300Q2728 -296 2720 -298Q2709 -333 2673 -333Q2656 -333 2634 -322Q2607 -308 2576.5 -277.5Q2546 -247 2519.5 -208.5Q2493 -170 2476 -131Q2459 -92 2459 -60Q2459 -27 2484 -27Q2506 -27 2529.5 -48Q2553 -69 2574.5 -100.5Q2596 -132 2614 -163Q2632 -194 2642 -213Q2657 -240 2670 -258Q2683 -276 2707 -276Q2718 -276 2729 -273Q2740 -270 2752 -272Q2722 -242 2699.5 -201Q2677 -160 2665 -120.5Q2653 -81 2653 -54Q2653 -24 2673 -24Q2689 -24 2707.5 -42Q2726 -60 2743.5 -87.5Q2761 -115 2776 -143.5Q2791 -172 2800 -193Q2805 -193 2808.5 -192Q2812 -191 2812 -184Q2811 -180 2808.5 -175.5Q2806 -171 2801 -160Q2793 -144 2779 -117Q2765 -90 2746 -62.5Q2727 -35 2705 -16Q2683 3 2659 3Z';
+function makeZoeCalendarSignature(){
+ const v=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ v.setAttribute('aria-hidden','true');v.setAttribute('focusable','false');v.setAttribute('viewBox','-13 -871 2849 1135');
+ v.classList.add('calendar-inlay-vector');
+ for(const [fill,stroke,width,y] of [
+  ['#f6dead','#f9e6bf','24','10'],
+  ['url(#hbd-calendar-inlay) #946328','#68451d','10','-2']
+ ]){
+  const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d',signedZoePath);path.setAttribute('fill',fill);path.setAttribute('stroke',stroke);
+  path.setAttribute('stroke-width',width);path.setAttribute('stroke-linejoin','round');
+  path.setAttribute('transform','translate(0 '+y+')');v.append(path);
+ }
+ return v;
+}
 const envelopeTapCue=document.createElement('button');
 envelopeTapCue.type='button';envelopeTapCue.className='envelope-tap-cue';envelopeTapCue.setAttribute('data-hbd-cue','');
 envelopeTapCue.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M8.9 13.1V6.7a1.55 1.55 0 0 1 3.1 0v5.1l.9-.4a1.65 1.65 0 0 1 2.15.7l.55-.18a1.6 1.6 0 0 1 1.9.82 1.5 1.5 0 0 1 2.05 1.4v1.22a5.1 5.1 0 0 1-5.1 5.1h-1.2c-1.25 0-2.43-.48-3.31-1.35L6.2 15.4a1.55 1.55 0 0 1 2.15-2.23l.55.54Z"/><path d="M5.1 6.1 3.7 5.4M7 3.7 6.5 2.3M14.5 4.2l1.05-.95"/></svg><span>輕觸開信封</span>';
@@ -1810,7 +1842,13 @@ function fillPersonalPage(el,y){
   heading.replaceChildren();
   if(d.dedication){
    const lead=document.createElement('span');lead.className='gilt-dedication-prefix';lead.textContent='致 ';
-   const name=document.createElement('bdi');name.className='gilt-dedication-name';name.lang='en';name.dir='ltr';name.textContent=d.dedication.slice(2);
+   const name=document.createElement('bdi');name.className='gilt-dedication-name';name.lang='en';name.dir='ltr';
+   const displayName=d.dedication.slice(2);
+   if(displayName==='Zoe Xia'){
+    name.classList.add('vector-dedication');
+    const accessibleName=document.createElement('span');accessibleName.className='sr-only';accessibleName.textContent=displayName;
+    name.append(accessibleName,makeZoeCalendarSignature());
+   }else name.textContent=displayName;
    heading.append(lead,name);
   }
  }
