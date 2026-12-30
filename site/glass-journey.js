@@ -1320,6 +1320,19 @@ const calTurn=document.createElement('div'),calShadow=document.createElement('di
 const calBaseShade=document.createElement('div');calBaseShade.className='cal-base-shade';calShadow.append(calBaseShade);
 calTurn.className='cal-turn';calShadow.className='cal-base-shadow';
 for(const node of [calShadow,calTurn]){node.hidden=true;node.setAttribute('aria-hidden','true');postcard.append(node);}
+// These two bindings belong to the backing, never to the moving leaf.
+const calendarBindingX=[.245,.755],calendarBindingY=10;
+const bindingOutline='M-2.9 9.3C-10 5-8.4 -6.2-2.9 -8.8 2.9 -11.6 8.1 -5.3 6.4 .6';
+const bindingLight='M-2.8 8.8C-9 4.7-7.4 -6-2.7 -8.2 2.5 -10.9 7.3 -5.3 5.6 .3';
+const calBinding=document.createElement('div');calBinding.className='cal-binding';calBinding.setAttribute('aria-hidden','true');
+calBinding.innerHTML=calendarBindingX.map(x=>'<svg style="left:'+x*100+'%" viewBox="-12 -13 24 29" aria-hidden="true" focusable="false"><ellipse cy="10" rx="3.8" ry="2.8" fill="#725536" opacity=".8"/><path d="'+bindingOutline+'" fill="none" stroke="#593e29" stroke-width="3.3" stroke-linecap="round"/><path d="'+bindingLight+'" fill="none" stroke="#c09a59" stroke-width="1.35" stroke-linecap="round"/></svg>').join('');
+postcard.append(calBinding);
+bookMotionStyle.textContent+=`
+.cal-binding{display:none}
+ .room[data-calendar][data-book=true] .postcard-letter[data-stacked].reading-years{perspective:2700px}
+.room[data-calendar][data-book=true] .postcard-letter.reading-years>.cal-binding{display:block;position:absolute;inset:0 0 auto;height:0;z-index:9;pointer-events:none}
+.cal-binding svg{position:absolute;top:-13px;width:24px;height:29px;translate:-50% 0;overflow:visible}
+`;
 const calendarBands=Array.from({length:12},()=>{
  const n=document.createElement('div');n.className='cal-band';n.innerHTML='<div class="cal-band-face"><span class="cal-edge-shade"></span></div><div class="cal-band-face cal-band-back"><span class="cal-edge-shade"></span></div>';
  n.shades=[...n.querySelectorAll('.cal-edge-shade')];calTurn.append(n);return n;
@@ -1359,9 +1372,13 @@ function prepareCalendar(delta,old,target){
  calTurn.hidden=calShadow.hidden=false;
  return f=>{
   const u=delta>0?smooth(f):1-smooth(f),flex=Math.sin(Math.PI*u);
-  let y=0,z=0;
+  const angleAt=i=>Math.PI*u+.66*flex*((i+.5)**2/calendarBands.length**2-.18);
+  // Rotate the top band around the line through the two punched holes.
+  // The ring centers stay put even when the paper rolls off the page.
+  const rootAngle=angleAt(0);
+  let y=calendarBindingY*(1-Math.cos(rootAngle)),z=-calendarBindingY*Math.sin(rootAngle);
   for(let i=0;i<calendarBands.length;i++){
-   const a=(i+.5)/calendarBands.length,theta=Math.PI*u+.85*flex*(a*a-.18),node=calendarBands[i];
+   const a=(i+.5)/calendarBands.length,theta=angleAt(i),node=calendarBands[i];
    node.style.transform='translate3d(0,'+y+'px,'+z+'px) rotateX('+theta+'rad)';
    const shade=String(.16*flex*(.5+.5*a)*Math.abs(Math.sin(theta)));
    node.shades[0].style.opacity=node.shades[1].style.opacity=shade;
@@ -2317,6 +2334,18 @@ function tile(i,a,proj,thick=gap){const yaw=Math.atan2(.26*.62*Math.cos(i*.62),p
  const vertices=[];for(const b of [0,1])for(const z of [0,1])for(const v of [-1,1])vertices.push(plus(plus(plus(base,mul(side,v*.37)),mul(L,z*length)),mul(N,b*thick)));
  const polys=face.map(f=>{const pr=f.ids.map(j=>proj(vertices[j]));return{...f,q:pr.map(a=>a[0]),z:pr.reduce((s,a)=>s+a[1],0)/4,i}});
  const sh=vertices.slice(0,4).map(p=>proj([p[0]+p[2]*.24,p[1]+p[2]*.32,0])[0]);return{polys,shadow:[sh[0],sh[1],sh[3],sh[2]]}}
+const bindingPaths=[new Path2D(bindingOutline),new Path2D(bindingLight)];
+function drawFixedBinding(x,y,pw,opacity){
+ g.save();g.globalAlpha=opacity;
+ for(const u of calendarBindingX){
+  g.save();g.translate(x+pw*u,y);
+  g.beginPath();g.ellipse(0,calendarBindingY,3.8,2.8,0,0,Math.PI*2);g.fillStyle='#725536cc';g.fill();
+  g.lineCap='round';g.strokeStyle='#593e29';g.lineWidth=3.3;g.stroke(bindingPaths[0]);
+  g.strokeStyle='#c09a59';g.lineWidth=1.35;g.stroke(bindingPaths[1]);
+  g.restore();
+ }
+ g.restore();
+}
 function book(x,y,pw,ph,k){if(k>=.999)return;const phone=view==='mobile', offset=ease(k)*(phone? h*.90:-w*.92);g.save();g.translate(phone?0:offset,phone?offset:0);
  if(phone){
  for(let s=4;s>=0;s--){g.shadowColor=s===4?'#60432e36':'transparent';g.shadowBlur=15;fill(rect(x+s*1.7,y-3+s*2,pw,ph+6),'#d6c3a7');}g.shadowColor='transparent';
@@ -2386,6 +2415,8 @@ function draw(now){
  if(leftPage){rest.hidden=k>=.93;rest.style.transform='translateX('+(-w*.76*ease(k))+'px)';}
  for(const a of all.sort((a,b)=>b.z-a.z)){const s=a.q.reduce((acc,[x,y],i)=>{const [nx,ny]=a.q[(i+1)%4];return acc+x*ny-nx*y},0);
  if(Math.abs(s)<5)continue; fill(a.q,a.c);if(a.print)print(a.q,a.print,a.i);}
+ // Leave the metal at the backing as the last paper pulls away.
+ if(phone&&pageFrom&&k<.33)drawFixedBinding(pageFrom.x,pageFrom.y,pageFrom.w,1-ease(k/.33));
  if(phase==='turn'||phase==='cascade'||phase==='retract')request();
 }
 function request(){if(!frame)frame=requestAnimationFrame(draw)}
@@ -2725,7 +2756,7 @@ action.addEventListener('click',go);reset.addEventListener('click',()=>{hide();o
   const x=box.left-b.left,y=box.top-b.top,half=split?box.width*.5:box.width;
   pageFrom={x:x+(split?half:0),y,w:half,h:box.height};held=painted=clamp(progress)*.72;tweenStart=null;leftPage=split?{x,y,w:half,h:box.height}:null;
   const clone=source.cloneNode(true);clone.removeAttribute('id');clone.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
-  clone.querySelectorAll('button,.cal-turn,.cal-base-shadow').forEach(e=>e.remove());
+  clone.querySelectorAll('button,.cal-turn,.cal-base-shadow,.cal-binding').forEach(e=>e.remove());
   clone.hidden=false;clone.style.setProperty('inset','0','important');clone.style.setProperty('width','100%','important');clone.style.setProperty('height','100%','important');clone.style.setProperty('margin','0','important');clone.style.setProperty('transform','none','important');clone.style.setProperty('opacity','1','important');clone.style.setProperty('box-shadow','none','important');
   if(split){
    const leftClone=clone.cloneNode(true);
