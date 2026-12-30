@@ -826,6 +826,7 @@ const cueGlyph=Object.freeze({
  press:cueStroke('M8 8a4 4 0 1 1 8 0m-6 5V8a1.6 1.6 0 0 1 3.2 0v4.2l1.1-.3a1.6 1.6 0 0 1 1.8.9l.65-.15a1.55 1.55 0 0 1 1.75 1.55v1.8a4.3 4.3 0 0 1-4.3 4.3h-1.3a4.7 4.7 0 0 1-3.65-1.8L7 15.65a1.35 1.35 0 0 1 .3-1.9 1.45 1.45 0 0 1 1.7.1l1 .75'),
  release:cueStroke('M6 17h12M6.8 11.4l2.4-2.6m8 2.6-2.4-2.6M12 5v5.2m-2.4 3h4.8'),
  tilt:cueStroke('M8 5.4l5.9-1.7a1.4 1.4 0 0 1 1.7 1l3.3 12a1.4 1.4 0 0 1-.9 1.7l-5.9 1.7a1.4 1.4 0 0 1-1.7-1l-3.4-12a1.4 1.4 0 0 1 1-1.7Zm4.7 11.6 2.5-.7M4.3 11.3a6 6 0 0 1 1-4.8M3.1 7.1l2.2-1 1 2.2'),
+ lift:gestureArrow(-90,'hbd-cue-icon'),
  push:gestureArrow(0,'hbd-cue-icon')
 });
 function setCueContent(node,text,kind){
@@ -3372,6 +3373,9 @@ bookMotionStyle.textContent+=`
 .domino-finale footer .end-lane:focus-visible{outline:2px solid #526254;outline-offset:2px}
 .domino-finale footer .end-lane:is([data-motion-state=hold],:active)::before{background:#e6ebdba8;border-color:#657967}
 .domino-finale footer .end-lane[aria-busy=true]{cursor:progress}
+.domino-finale[data-phase=done][data-view=mobile] footer .end-lane::before,
+.domino-finale[data-phase=done][data-view=mobile] footer .end-lane::after{content:none!important}
+.domino-finale[data-phase=done][data-view=mobile] footer .end-lane .hbd-cue-icon{width:16px;height:16px;color:#42614e}
 .domino-finale .domino-push-copy{position:absolute;z-index:2;transform:translateY(-50%);pointer-events:none;
  font:500 12px/1.2 'HB2U Traditional Kai Supplement','Songti TC',serif;letter-spacing:.06em;
  color:#345245;white-space:nowrap;text-shadow:0 1px 2px #fff5db;user-select:none}
@@ -3393,7 +3397,7 @@ bookMotionStyle.textContent+=`
 
 `;
 const finishSensor=document.createElement('button');finishSensor.type='button';finishSensor.className='end-lane';finishSensor.setAttribute('data-hbd-cue','');finishSensor.dataset.carouselSensor='';finishSensor.hidden=true;endControls.append(finishSensor);
-const laneText={off:'開啟動作感應',permission:'等待授權',waiting:'微抬手機',tracking:'微抬手機',hold:'微抬手機','no-data':'輕觸繼續',denied:'輕觸繼續',unavailable:'輕觸繼續',loading:'準備中',retry:'再試一次'};
+const laneText={off:'輕觸啟用，再微抬手機',permission:'等待授權',waiting:'微抬手機',tracking:'微抬手機',hold:'微抬手機','no-data':'輕觸繼續',denied:'輕觸繼續',unavailable:'輕觸繼續',loading:'準備中',retry:'再試一次'};
 function finishLabel(value){finishSensor.setAttribute('aria-label',value);}
 function manualMobile(){
  if(!isLandedMobile()||closeCarousel)return;
@@ -3459,19 +3463,26 @@ function clearFinishTimers(){clearTimeout(motionWait);clearTimeout(permissionWai
 function finishVisual(q=0,state='off'){
  finishSensor.dataset.motionState=state;
  const copy=laneText[state]??laneText.off;
- setCueContent(finishSensor,copy,['no-data','denied','unavailable','retry','loading'].includes(state)?'':'tilt');
+ setCueContent(finishSensor,copy,['no-data','denied','unavailable','retry','loading'].includes(state)?'':'lift');
 }
-finishLabel('開啟動作感應');finishVisual();
+finishLabel('輕觸啟用動作感應，再微抬手機');finishVisual();
 function stopFinishSensor(){
- ++finishTicket;window.removeEventListener('deviceorientation',senseFinish);
+ ++finishTicket;window.removeEventListener('deviceorientation',senseFinish);window.removeEventListener('deviceorientation',probeMotion);
  clearFinishTimers();finishMode='';finishAngle=finishReference=finishLast=null;
  finishRaw=finishTilt=finishCarry=finishPolarity=0;finishNear=finishSeen=false;finishLimit=9;
- finishSensor.disabled=false;finishLabel('開啟動作感應');finishVisual();
+ finishSensor.disabled=false;finishLabel('輕觸啟用動作感應，再微抬手機');finishVisual();
 }
 function syncFinishSensor(){
  syncDesktopLift();const show=isLandedMobile();finishSensor.hidden=!show;
  if(!show){if(finishMode)stopFinishSensor();return;}
- if(!closeCarousel&&!canFinishSensor()){finishSensor.disabled=false;finishLabel('輕觸繼續');finishVisual(0,'unavailable');}
+ if(closeCarousel||finishMode||finishSensor.dataset.motionState!=='off')return;
+ if(!canFinishSensor()){finishSensor.disabled=false;finishLabel('輕觸繼續');finishVisual(0,'unavailable');return;}
+ // Browsers that expose orientation without a separate permission method
+ // can listen at once; already-granted browsers can supply a valid reading.
+ if(typeof window.DeviceOrientationEvent.requestPermission!=='function'){activateFinishMotion();return;}
+ window.addEventListener('deviceorientation',probeMotion,{passive:true});
+ // iOS only permits a fresh request inside a live user gesture.
+ if(navigator.userActivation?.isActive===true)askFinishPermission(true);
 }
 new MutationObserver(syncFinishSensor).observe(layer,{attributes:true,attributeFilter:['data-phase','hidden']});
 // Project the world-up vector into the screen's near/far direction. Unlike a
@@ -3536,31 +3547,47 @@ function senseFinish(e){
   openCarousel(true);
  },140);
 }
-finishSensor.addEventListener('click',e=>{
- if(!e.isTrusted||!isLandedMobile()||closeCarousel)return;
- hbdSound.prepareEndingOutput(true);
- const now=performance.now();if(now-lastSensorTap<280)return;lastSensorTap=now;
- if(!canFinishSensor()||finishMode||['no-data','denied','unavailable','retry'].includes(finishSensor.dataset.motionState)){manualMobile();return;}
- const ticket=++finishTicket,D=window.DeviceOrientationEvent;
+function activateFinishMotion(){
+ if(closeCarousel||!canFinishSensor())return;
+ window.removeEventListener('deviceorientation',probeMotion);
+ finishMode='active';finishSeen=false;finishSensor.disabled=false;
+ hbdSound.startMusicBox();finishLabel('微抬手機，也可輕觸繼續');finishVisual(0,'waiting');
+ hint.textContent='讓手機上緣稍微往上抬。';
+ window.addEventListener('deviceorientation',senseFinish,{passive:true});
+ waitForFinishData();
+}
+function probeMotion(e){
+ if(finishMode||document.hidden||!canFinishSensor()||finishScreenPitch(e,0)===null)return;
+ activateFinishMotion();senseFinish(e);
+}
+function askFinishPermission(automatic=false){
+ if(finishMode||closeCarousel||!canFinishSensor())return;
+ const D=window.DeviceOrientationEvent;
+ if(typeof D.requestPermission!=='function'){activateFinishMotion();return;}
+ const ticket=++finishTicket;
  finishMode='pending';finishLabel('等待動作感應授權');finishVisual(0,'permission');
  hint.textContent='正在等待瀏覽器確認方向感應。';
- permissionWait=setTimeout(()=>{if(ticket!==finishTicket||finishMode!=='pending')return;stopFinishSensor();finishLabel('感應未回覆，輕觸繼續');finishVisual(0,'no-data');hint.textContent='瀏覽器未回覆方向感應，仍可輕觸繼續。';},6500);
- let permission;
- // Request from the user-activated click and only after the mosaic lands.
- try{permission=typeof D?.requestPermission==='function'?D.requestPermission():'granted';}catch{permission='denied';}
- const refused=()=>{
-  if(ticket!==finishTicket)return;
-  stopFinishSensor();finishLabel('未開啟動作感應，輕觸繼續');finishVisual(0,'denied');hint.textContent='未開啟方向感應，仍可輕觸繼續。';
- };
- Promise.resolve(permission).then(result=>{
+ permissionWait=setTimeout(()=>{if(ticket!==finishTicket||finishMode!=='pending')return;stopFinishSensor();finishLabel('感應未回覆，輕觸繼續');finishVisual(0,'no-data');},6500);
+ const finish=(result,error)=>{
   if(ticket!==finishTicket||closeCarousel||!canFinishSensor())return;
   clearTimeout(permissionWait);permissionWait=0;
-  if(result!=='granted'){refused();return;}
-  finishMode='active';finishSeen=false;hbdSound.startMusicBox();finishLabel('微抬手機，也可輕觸繼續');finishVisual(0,'waiting');
-  hint.textContent='感應已允許，正在等手機回傳方向。';
-  window.addEventListener('deviceorientation',senseFinish,{passive:true});
-  waitForFinishData();
- },refused);
+  if(result==='granted'){activateFinishMotion();return;}
+  stopFinishSensor();
+  if(automatic&&error?.name==='NotAllowedError'){
+   window.addEventListener('deviceorientation',probeMotion,{passive:true});return;
+  }
+  finishLabel('未開啟動作感應，輕觸繼續');finishVisual(0,'denied');
+  hint.textContent='未開啟方向感應，仍可輕觸繼續。';
+ };
+ try{Promise.resolve(D.requestPermission()).then(result=>finish(result),error=>finish(null,error));}
+ catch(error){finish(null,error);}
+}
+finishSensor.addEventListener('click',e=>{
+ if(!e.isTrusted||!isLandedMobile()||closeCarousel||finishMode==='pending')return;
+ hbdSound.prepareEndingOutput(true);
+ const now=performance.now();if(now-lastSensorTap<280)return;lastSensorTap=now;
+ if(!canFinishSensor()||finishMode==='active'||['no-data','denied','unavailable','retry'].includes(finishSensor.dataset.motionState)){manualMobile();return;}
+ askFinishPermission();
 });
 window.addEventListener('pagehide',stopFinishSensor);
 document.addEventListener('visibilitychange',()=>{
@@ -3575,7 +3602,7 @@ document.addEventListener('visibilitychange',()=>{
 // requesting any sensors; only a separate explicit tap can ask for motion.
 let carouselModuleJob=null,carouselModule=null,carouselWarmTask=0,carouselWarmKind='';
 function loadCarouselModule(){
- if(!carouselModuleJob)carouselModuleJob=import('./carousel-vinish.js?v=c408a5beec').then(m=>(carouselModule=m)).catch(e=>{carouselModuleJob=null;throw e;});
+ if(!carouselModuleJob)carouselModuleJob=import('./carousel-vinish.js?v=3b307cec89').then(m=>(carouselModule=m)).catch(e=>{carouselModuleJob=null;throw e;});
  return carouselModuleJob;
 }
 function clearCarouselWarm(){

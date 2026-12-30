@@ -3870,7 +3870,33 @@ function _makeRecipientPennant(raw){
  return {art,name};
 }
 async function Mv({shell:i,snap:e,reduce:t,motion:n=!1,pitch:s=.56,onTurn:r,musicBeat,recipientName}){let{exact:a,ground:o,ink:c,box:l,w:h,h:u}=e,d=l.w,p=3.42,g=p*l.h/l.w,_=h,m=u,f=!1,T=0,E=null,M=null,R=null,w=!1,I=!1,N=!1,S=$a(s),y=n?S:.56,P=null,z=null,H=0,X=!1,Z=p/d,V=new Nn(-2,2,2,-2,.03,32),ee=new Ps,k=new Vt;ee.add(k);let re=new Image;re.alt="",re.src=h_;let ue=()=>re.decode().then(()=>!0,()=>!1),me={bo:null,im:null,flat:null};wl(o),wl(a,{z:2}),i.append(o,a),i.dataset.modelStage="board";
-const pennant=_makeRecipientPennant(recipientName);let clothMesh=null;
+const pennant=_makeRecipientPennant(recipientName);let clothMesh=null,pennantClock=0,pennantPose=-1;
+ const clothMotion=[0,0,0];
+ // Tension starts at the pole. A slower lifting ripple and a smaller
+ // travelling fold share the material coordinates with the printed name.
+ function pennantWind(u,t){
+  const v=Math.max(0,(u-.075)/.925),pull=v*v*(2-v);
+  const wave=t*3.18-u*3.9;
+  clothMotion[0]=-.017*pull*(.48+.52*Math.sin(wave+.86));
+  clothMotion[1]=pull*(.027*Math.sin(wave)+.007*Math.sin(t*1.83-u*8.5+.47));
+  clothMotion[2]=.031*pull*Math.sin(wave+.95)+.008*pull*Math.sin(t*4.53-u*7);
+  return clothMotion;
+ }
+ function flutterPoster(poster,time){
+  if(!pennant||poster?.width!==864||poster?.height!==726)return;
+  const pen=poster.getContext('2d'),x0=425,y0=1,W=219,H=93,parts=16;
+  pen.clearRect(422,0,242,118);pen.drawImage(re,422,0,242,118,422,0,242,118);
+  pen.clearRect(434,12,45,43);
+  if(t.matches){pen.drawImage(pennant.art,x0,y0,W,H);return;}
+  const x=u=>x0+W*u+pennantWind(u,time)[0]*W/.456;
+  const y=u=>y0+pennantWind(u,time)[1]*H/-.207;
+  for(let k=0;k<parts;k++){
+   const a=k/parts,b=(k+1)/parts,ax=x(a),dx=x(b)-ax,ay=y(a),dy=y(b)-ay;
+   pen.save();pen.transform(dx,dy,0,1,ax,ay);
+   pen.drawImage(pennant.art,pennant.art.width*a,0,pennant.art.width/parts,368,0,0,1+.45/dx,H);
+   pen.restore();
+  }
+ }
 if(pennant){i.dataset.flagName=pennant.name;}
 let _cyclePose=0,_cycleSpin=0,_cycleOverride=null,_cycleAnchor=null,_cycleTouch=null;
 // Only 2D fallback fetches this small silent sprite: the same paper horses,
@@ -3896,10 +3922,10 @@ function _paintFallbackRotor(phase,reveal) {
   _fallbackRotorCanvas.setAttribute('aria-hidden','true');
   poster.after(_fallbackRotorCanvas);
  }
- const c=_fallbackRotorCanvas,units=(phase/(2*Math.PI)*144),stamp=Math.floor(units*4)%576;
+ const c=_fallbackRotorCanvas,units=(phase/(2*Math.PI)*144),rotorStamp=Math.floor(units*4)%576,stamp=rotorStamp+":"+pennantPose;
  if(stamp!==_fallbackRotorFrame){
   const ctx=c.getContext('2d');
-  const f0=Math.floor(stamp/4),f1=(f0+1)%144,q=(stamp%4)/4;
+  const f0=Math.floor(rotorStamp/4),f1=(f0+1)%144,q=(rotorStamp%4)/4;
   if(!_fallbackRotorPatch){
    const make=()=>Object.assign(document.createElement('canvas'),{width:378,height:158});
    _fallbackRotorPatch=make();_fallbackRotorMask=make();
@@ -4137,7 +4163,7 @@ if(pennant){
  poster=document.createElement("canvas");poster.width=re.naturalWidth;poster.height=re.naturalHeight;
  const ink=poster.getContext("2d");ink.drawImage(re,0,0);
  // Replace only the original 864×726 poster's tiny flag, preserving the gold finial.
- if(poster.width===864&&poster.height===726){ink.clearRect(434,12,45,42);ink.drawImage(pennant.art,425,1,219,93);}
+ flutterPoster(poster,0);
  poster.setAttribute('aria-hidden','true');
 }
 Object.assign(poster.style,{position:"absolute",objectFit:"contain",pointerEvents:"none",opacity:"0"});const well2d=document.createElement('div');Object.assign(well2d.style,{position:'absolute',left:'0',top:'0',width:l.w+'px',height:l.h+'px',transformOrigin:'0 0',pointerEvents:'none'});i.append(well2d,$,poster);me.flat=well2d;me.bo=$,me.im=poster,_prepareFallbackRotor(),M&&(M.domElement.remove(),M.dispose(),M=null),i.dataset.modelRenderer="2d"}let A=($,Ne,ie)=>{let xe=new L($,Ne,ie).project(V);return[(xe.x+1)*_*.5,(1-xe.y)*m*.5]},Qe=($,Ne,ie)=>{
@@ -4151,6 +4177,15 @@ Object.assign(poster.style,{position:"absolute",objectFit:"contain",pointerEvent
   clothMesh.position.y=1.221+rise;
   clothMesh.visible=$>.19&&clothMesh.position.y>.08;
   clothMesh.material.opacity=Ja((clothMesh.position.y-.08)/.11);
+  if(clothMesh.visible&&!t.matches){
+   const pos=clothMesh.geometry.getAttribute('position'),base=clothMesh.userData.bind;
+   for(let j=0;j<pos.count;j++){
+    const x=base[j*3],yy=base[j*3+1],u=(x+.228)/.456;
+    const [dx,dy,dz]=pennantWind(u,pennantClock);
+    pos.setXYZ(j,x+dx,yy+dy,dz);
+   }
+   pos.needsUpdate=true;
+  }
  }
  ke.material.opacity=Ja(($-.64)/.36)*.54;
  if(M&&!X)M.render(ee,V);
@@ -4199,11 +4234,15 @@ Object.assign(poster.style,{position:"absolute",objectFit:"contain",pointerEvent
   const center=A(0,.548*_modelScale+rise,0),d=Math.abs(A(.92*_modelScale,.548*_modelScale,0)[0]-A(-.92*_modelScale,.548*_modelScale,0)[0]),size=Math.min(_*.89,d*1.07),
    visible=$a((1.05*_modelScale+rise)/(1.05*_modelScale)),posterAspect=726/864,edge=(.5+.5*posterAspect-posterAspect*visible)*100;
   Object.assign(me.im.style,{left:center[0]-size*.5+"px",top:center[1]-size*.50+"px",width:size+"px",height:size+"px",opacity:visible>.009?'1':'0',clipPath:visible>=.995?'none':'inset(0 0 '+edge.toFixed(2)+'% 0)'});
+  const windFrame=t.matches?-1:Math.floor(pennantClock*26);
+  if(pennant&&windFrame!==pennantPose&&visible>.009){
+   pennantPose=windFrame;flutterPoster(me.im,windFrame/26);
+  }
   _paintFallbackRotor(Ne,me.im.style.opacity==='0'?0:1);
  }i.dataset.modelStage=$<=.001?"board":$>=.999?"carousel":$>=.34?"musicbox-rises":"board-floor",i.dataset.modelPitch=ie.toFixed(3),i.dataset.modelPose=$.toFixed(3)},Le=$=>{
  if(T=0,N||document.hidden)return;
  if(P===null)P=$;
- const elapsed=z===null?0:Math.max(0,$-z),dt=Math.min(50,elapsed);z=$;H+=dt;
+ const elapsed=z===null?0:Math.max(0,$-z),dt=Math.min(50,elapsed);z=$;H+=dt;if(!t.matches&&_cyclePose>.19)pennantClock+=Math.min(85,elapsed)/1000;
  const target=_cycleOverride!==null?_cycleOverride:n?S:1;
  if(t.matches)_cyclePose=target>=.5?1:0;
  else if(!n&&_cycleOverride===null)_cyclePose=$a(H/4e3);
@@ -4239,7 +4278,7 @@ if(pennant){
  }
  pos.needsUpdate=true;geometry.computeBoundingSphere();
  clothMesh=new pt(geometry,new Ut({map:texture,transparent:true,alphaTest:.035,depthWrite:true,toneMapped:false}));
- clothMesh.position.set(.213,1.221,.008);
+ clothMesh.userData.bind=pos.array.slice();clothMesh.position.set(.213,1.221,.008);
  clothMesh.rotation.y=-.10;clothMesh.name='Recipient pennant';k.add(clothMesh);
 }
 i.dataset.modelRenderer="webgl",i.dataset.hasTurntable="true"}catch{await mt()}return Qe(0,0,y),{start(){w||N||(w=!0,T=requestAnimationFrame(Le))},setPitch(value){
