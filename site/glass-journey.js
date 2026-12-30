@@ -3749,41 +3749,82 @@ function scheduleCarouselWarm(){
 window.addEventListener('pagehide',clearCarouselWarm);
 function lightCarousel(shell,snap,motionDriven,firstPitch){
  const sheet=document.createElement('canvas');sheet.setAttribute('aria-hidden','true');
- Object.assign(sheet.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none'});
- shell.prepend(sheet);const ctx=sheet.getContext('2d'),art=new Image();
- const poster=document.createElement('canvas');poster.width=864;poster.height=726;
- const pp=poster.getContext('2d');let imageReady=false,pitch=firstPitch,display=0,id=0,then=0,disposed=false;
- art.addEventListener('load',()=>{
-  if(disposed||!pp)return;
+ Object.assign(sheet.style,{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'});
+ shell.prepend(sheet);
+ const ctx=sheet.getContext('2d'),art=endingPosterWarm||new Image(),poster=document.createElement('canvas');
+ poster.width=864;poster.height=726;
+ const pp=poster.getContext('2d');let imageReady=false,pitch=firstPitch,display=0,id=0,then=0,elapsed=0,disposed=false;
+ const usePoster=()=>{
+  if(disposed||!pp||imageReady||!art.naturalWidth)return;
   pp.drawImage(art,0,0,864,726);
   pp.fillStyle='#b1986a';pp.fillRect(431,12,4,78);
   const f=new Path2D('M435 18Q479 11 511 18Q575 22 637 16L624 43 638 69Q585 65 540 71Q496 70 435 70Z');
   pp.fillStyle='#2d4638';pp.fill(f);pp.strokeStyle='#b69659';pp.lineWidth=2;pp.stroke(f);
   pp.fillStyle='#e7c78a';pp.font='600 32px Georgia,serif';pp.textAlign='center';pp.textBaseline='middle';pp.fillText(greetingName||'Happy Birthday',527,42,177);
   imageReady=true;
- },{once:true});
- art.src=endingPosterURL;
+  if(reduce.matches&&then)paint(performance.now());
+ };
+ const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
  const paint=t=>{
   if(disposed||!ctx)return;
   const w=shell.clientWidth,h=shell.clientHeight;
   if(w&&h){
-   const d=Math.min(devicePixelRatio||1,1.6),ww=Math.round(w*d),hh=Math.round(h*d);
+   const d=Math.min(devicePixelRatio||1,2),ww=Math.round(w*d),hh=Math.round(h*d);
    if(sheet.width!==ww)sheet.width=ww;if(sheet.height!==hh)sheet.height=hh;
-   const elapsed=Math.min(80,then?t-then:16);then=t;
-   const q=motionDriven?pitch:1;display=reduce.matches?q:display+(q-display)*(1-Math.exp(-elapsed/210));
+   const dt=then?Math.min(48,Math.max(0,t-then)):0;then=t;elapsed+=dt;
+   const q=motionDriven?pitch:1,cap=imageReady?1:.23;
+   const target=Math.min(q,cap);
+   if(reduce.matches)display=target;
+   else{
+    const ramp=smooth(elapsed/820);
+    const delta=Math.max(-dt/510,Math.min(dt/620,(Math.min(target,ramp)-display)*.28));
+    display=Math.max(0,Math.min(1,display+delta));
+    if(Math.abs(Math.min(target,ramp)-display)<.004)display=Math.min(target,ramp);
+   }
+   const p=display, sx=w/snap.w,sy=h/snap.h, box=snap.box, bw=box.w*sx,bh=box.h*sy;
+   const cx=(box.x+box.w*.5)*sx,cy=(box.y+box.h*.50)*sy;
+   const opening=smooth((p-.025)/.47),lift=smooth((p-.19)/.70);
+   const rx=bw*.245*opening,ry=bh*.165*opening;
+   const size=Math.min(w*.73,bw*.56),artH=size*726/864, visibleH=(.36+.64*lift)*artH;
    ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
    ctx.drawImage(snap.exact,0,0,w,h);
-   const p=Math.max(0,Math.min(1,display)),size=Math.min(.58*w,220),cx=w*.5,cy=h*.53,dy=(1-p)*size*.37;
-   if(p>.006&&imageReady){
-    ctx.globalAlpha=p;ctx.drawImage(poster,cx-size/2,cy+dy-size*.54,size,size*726/864);ctx.globalAlpha=1;
+   if(rx>.5){
+    // Open the hole in the captured plaque, then draw only what is above
+    // its lip. Late art still starts behind the surface, never at full size.
+    ctx.save();ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);ctx.clip();
+    const well=ctx.createLinearGradient(cx,cy-ry,cx,cy+ry);
+    well.addColorStop(0,'#867452');well.addColorStop(.47,'#aa9370');well.addColorStop(1,'#d3bf96');
+    ctx.fillStyle=well;ctx.fillRect(cx-rx,cy-ry,rx*2,ry*2);ctx.restore();
+    const rim=cy+ry*.55;
+    // Four printed pieces hinge around the hole, using the actual artwork.
+    for(const face of snap.liftFaces){
+     const x=face.u0*bw+box.x*sx,y=(1-face.v1)*bh+box.y*sy;
+     const dw=(face.u1-face.u0)*bw,dh=(face.v1-face.v0)*bh;
+     const dx=x+dw*.5-cx,dy=y+dh*.5-cy;
+     if(Math.abs(dy)<bh*.055||Math.abs(dy)>bh*.24||Math.abs(dx)>bw*.18)continue;
+     const edge=smooth(opening)*(1-smooth((p-.46)/.37))*Math.max(0,1-Math.abs(face.near-.40)*1.9);
+     if(edge<.02)continue;
+     const px=face.u0*snap.ink.width,py=(1-face.v1)*snap.ink.height;
+     const pw=(face.u1-face.u0)*snap.ink.width,ph=(face.v1-face.v0)*snap.ink.height;
+     if(pw<=0||ph<=0||px<0||py<0)continue;
+     ctx.drawImage(snap.ink,px,py,pw,ph,x+dx*.22*edge,y+(dy>0?1:-1)*dh*.20*edge,dw,dh*(1-.38*edge));
+    }
+    if(imageReady&&lift>.004){
+     const reveal=visibleH*lift;
+     ctx.save();ctx.beginPath();ctx.rect(cx-size*.51,0,size*1.02,rim);ctx.clip();
+     ctx.drawImage(poster,cx-size*.5,rim-reveal,size,artH);ctx.restore();
+    }
    }
    shell.dataset.modelPose=p.toFixed(3);shell.dataset.modelStage=p>.97?'carousel':p>.3?'musicbox-rises':'board-floor';
+   shell.dataset.revealLip=lift.toFixed(3);
   }
   if(!reduce.matches)id=requestAnimationFrame(paint);
  };
+ if(art.complete&&art.naturalWidth)usePoster();
+ else {art.addEventListener('load',usePoster,{once:true});if(!art.src)art.src=endingPosterURL;}
  shell.dataset.modelRenderer='2d';shell.dataset.modelFallback='network';shell.dataset.flagName=greetingName;
- return {start(){paint(performance.now());},setPitch(q){pitch=q;if(reduce.matches)paint(performance.now());},
-  dispose(){disposed=true;cancelAnimationFrame(id);art.removeAttribute('src');sheet.remove();}};
+ return {sheet,start(){paint(performance.now());},setPitch(q){pitch=q;if(reduce.matches)paint(performance.now());},
+  dispose(){disposed=true;cancelAnimationFrame(id);art.removeEventListener('load',usePoster);sheet.remove();}};
 }
 function openCarousel(motionDriven){
  if(closeCarousel||phase!=='done')return;
@@ -3794,7 +3835,7 @@ function openCarousel(motionDriven){
  const close=document.createElement('button');close.type='button';close.className='hbd-carousel-replay';close.textContent='從頭重看';close.style.cssText='position:absolute;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:3;color:#514439;background:#f5ecdc;border:1px solid #a79d88;border-radius:22px;padding:7px 12px';shell.append(close);
  const label=document.createElement('p');label.className='carousel-credit';
  label.textContent='Powered by WonderX';label.lang='en';shell.append(label);
- let mounted=null,light=null,cancelled=false,deadline,soundHome=null,shown=false;
+ let mounted=null,light=null,cancelled=false,fadeTimer=0,soundHome=null,shown=false;
  const dockSound=()=>{
   soundHome=document.createComment('sound control');audioToggle.before(soundHome);
   shell.append(audioToggle);
@@ -3804,7 +3845,7 @@ function openCarousel(motionDriven){
   soundHome.replaceWith(audioToggle);soundHome=null;
  };
  const cleanup=()=>{
-  cancelled=true;clearTimeout(deadline);mounted?.dispose();light?.dispose();stopFinishSensor();undockSound();
+  cancelled=true;clearTimeout(fadeTimer);mounted?.dispose();light?.dispose();stopFinishSensor();undockSound();
   hbdSound.stop();clearCarouselWarm();shell.remove();layer.inert=false;closeCarousel=deliverTilt=null;
   finishSensor.removeAttribute('aria-busy');desktopLift.removeAttribute('aria-busy');
  };
@@ -3827,19 +3868,31 @@ function openCarousel(motionDriven){
   if(motionDriven){deliverTilt=x=>light?.setPitch(x);deliverTilt(pitch());}
   light.start();showShell();
  }
- deadline=setTimeout(useLight,1450);
+ useLight();
+ const openedAt=performance.now();
  loadCarouselModule().then(async ({mountCarousel})=>{
   if(cancelled)return;
   const instance=await mountCarousel({shell:stage,snap,reduce,recipientName:greetingName,motion:motionDriven,pitch:pitch(),onTurn:()=>hbdSound.startMusicBox(),musicBeat:hbdSound.musicBoxBeat});
   if(cancelled){instance.dispose();return;}
-  clearTimeout(deadline);
+  // Let the board start opening before handing off, even when cached.
+  if(!reduce.matches){
+   const wait=540-(performance.now()-openedAt);
+   if(wait>0)await new Promise(resolve=>setTimeout(resolve,wait));
+  }
+  if(cancelled){instance.dispose();return;}
   const last=light?Number(shell.dataset.modelPose):0;
   instance.primePose?.(last);
   const reflect=()=>{for(const k of ['modelPose','modelStage','modelPitch','modelRenderer','boardFits','flagName','musicRipple'])if(stage.dataset[k]!=null)shell.dataset[k]=stage.dataset[k];};
   const observer=new MutationObserver(reflect);observer.observe(stage,{attributes:true});
   mounted={dispose(){observer.disconnect();instance.dispose();}};
   if(motionDriven){deliverTilt=x=>instance.setPitch(x);deliverTilt(pitch());}
-  light?.dispose();light=null;delete shell.dataset.modelFallback;
+  const first=light;
+  if(first&&!reduce.matches){
+   first.sheet.style.zIndex='1';first.sheet.style.transition='opacity 160ms ease-out';
+   requestAnimationFrame(()=>{if(!cancelled)first.sheet.style.opacity='0';});
+   fadeTimer=setTimeout(()=>{first.dispose();if(light===first)light=null;},205);
+  }else {first?.dispose();light=null;}
+  delete shell.dataset.modelFallback;
   stage.style.visibility='visible';reflect();showShell();instance.start();
  }).catch(useLight);
 }
