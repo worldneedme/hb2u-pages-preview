@@ -3672,7 +3672,7 @@ document.addEventListener('visibilitychange',()=>{
 // requesting any sensors; only a separate explicit tap can ask for motion.
 let carouselModuleJob=null,carouselModule=null,carouselWarmTask=0,carouselWarmKind='';
 function loadCarouselModule(){
- if(!carouselModuleJob)carouselModuleJob=import('./carousel-vinish.js?v=3b307cec89').then(m=>(carouselModule=m)).catch(e=>{carouselModuleJob=null;throw e;});
+ if(!carouselModuleJob)carouselModuleJob=import('./carousel-vinish.js?v=21cef84292').then(m=>(carouselModule=m)).catch(e=>{carouselModuleJob=null;throw e;});
  return carouselModuleJob;
 }
 function clearCarouselWarm(){
@@ -3703,14 +3703,14 @@ function lightCarousel(shell,snap,motionDriven,firstPitch){
  const pp=poster.getContext('2d');let imageReady=false,pitch=firstPitch,display=0,id=0,then=0,disposed=false;
  art.addEventListener('load',()=>{
   if(disposed||!pp)return;
-  pp.drawImage(art,0,0,864,726);pp.clearRect(434,12,46,44);
+  pp.drawImage(art,0,0,864,726);
   pp.fillStyle='#b1986a';pp.fillRect(431,12,4,78);
   const f=new Path2D('M435 18Q479 11 511 18Q575 22 637 16L624 43 638 69Q585 65 540 71Q496 70 435 70Z');
   pp.fillStyle='#2d4638';pp.fill(f);pp.strokeStyle='#b69659';pp.lineWidth=2;pp.stroke(f);
   pp.fillStyle='#e7c78a';pp.font='600 32px Georgia,serif';pp.textAlign='center';pp.textBaseline='middle';pp.fillText(greetingName||'Happy Birthday',527,42,177);
   imageReady=true;
  },{once:true});
- art.src='./carousel-cutout.webp?v=c9372b7ffeea';
+ art.src='./carousel-cutout.webp?v=8fe89daa8d99';
  const paint=t=>{
   if(disposed||!ctx)return;
   const w=shell.clientWidth,h=shell.clientHeight;
@@ -3744,7 +3744,7 @@ function openCarousel(motionDriven){
   const label=document.createElement('p');label.className='carousel-recipient';
   label.textContent=greetingName;label.lang='en';label.setAttribute('aria-hidden','true');shell.append(label);
  }
- let mounted=null,cancelled=false,deadline,soundHome=null,chosen=false;
+ let mounted=null,light=null,cancelled=false,deadline,soundHome=null,shown=false;
  const dockSound=()=>{
   soundHome=document.createComment('sound control');audioToggle.before(soundHome);
   shell.append(audioToggle);
@@ -3754,7 +3754,7 @@ function openCarousel(motionDriven){
   soundHome.replaceWith(audioToggle);soundHome=null;
  };
  const cleanup=()=>{
-  cancelled=true;clearTimeout(deadline);mounted?.dispose();stopFinishSensor();undockSound();
+  cancelled=true;clearTimeout(deadline);mounted?.dispose();light?.dispose();stopFinishSensor();undockSound();
   hbdSound.stop();clearCarouselWarm();shell.remove();layer.inert=false;closeCarousel=deliverTilt=null;
   finishSensor.removeAttribute('aria-busy');desktopLift.removeAttribute('aria-busy');
  };
@@ -3764,32 +3764,36 @@ function openCarousel(motionDriven){
  const pitch=()=>motionDriven?pitchFromTilt():.56;
  // The full renderer is built off the visible tree; a timed fallback cannot
  // collide with a slow model or a late promise from the first renderer.
- const stage=document.createElement('div');stage.style.cssText='position:absolute;inset:0';shell.prepend(stage);
- function show(instance){
-  if(cancelled||chosen){instance.dispose();return;}
-  chosen=true;mounted=instance;clearTimeout(deadline);
-  if(motionDriven){deliverTilt=x=>mounted?.setPitch(x);deliverTilt(pitch());}
+ const stage=document.createElement('div');stage.style.cssText='position:absolute;inset:0;visibility:hidden';shell.prepend(stage);
+ function showShell(){
+  if(shown||cancelled)return;shown=true;
   shell.dataset.carouselHandoff='painted';shell.style.visibility='visible';shell.style.pointerEvents='';
   shell.removeAttribute('aria-hidden');shell.inert=false;layer.inert=true;dockSound();close.focus({preventScroll:true});
-  finishSensor.removeAttribute('aria-busy');desktopLift.removeAttribute('aria-busy');
-  mounted.start();hbdSound.startMusicBox();
+  finishSensor.removeAttribute('aria-busy');desktopLift.removeAttribute('aria-busy');hbdSound.startMusicBox();
  }
  function useLight(){
-  if(cancelled||chosen)return;
-  stage.remove();
-  show(lightCarousel(shell,snap,motionDriven,pitch()));
+  if(cancelled||mounted||light)return;
+  light=lightCarousel(shell,snap,motionDriven,pitch());
+  if(motionDriven){deliverTilt=x=>light?.setPitch(x);deliverTilt(pitch());}
+  light.start();showShell();
  }
- deadline=setTimeout(useLight,4200);
+ deadline=setTimeout(useLight,1450);
  loadCarouselModule().then(async ({mountCarousel})=>{
-  if(cancelled||chosen)return;
+  if(cancelled)return;
   const instance=await mountCarousel({shell:stage,snap,reduce,recipientName:greetingName,motion:motionDriven,pitch:pitch(),onTurn:()=>hbdSound.startMusicBox(),musicBeat:hbdSound.musicBoxBeat});
-  if(cancelled||chosen){instance.dispose();return;}
+  if(cancelled){instance.dispose();return;}
+  clearTimeout(deadline);
+  const last=light?Number(shell.dataset.modelPose):0;
+  instance.primePose?.(last);
   const reflect=()=>{for(const k of ['modelPose','modelStage','modelPitch','modelRenderer','boardFits','flagName','musicRipple'])if(stage.dataset[k]!=null)shell.dataset[k]=stage.dataset[k];};
   const observer=new MutationObserver(reflect);observer.observe(stage,{attributes:true});
-  reflect();
-  show({start:()=>instance.start(),setPitch:x=>instance.setPitch(x),dispose(){observer.disconnect();instance.dispose();}});
+  mounted={dispose(){observer.disconnect();instance.dispose();}};
+  if(motionDriven){deliverTilt=x=>instance.setPitch(x);deliverTilt(pitch());}
+  light?.dispose();light=null;delete shell.dataset.modelFallback;
+  stage.style.visibility='visible';reflect();showShell();instance.start();
  }).catch(useLight);
 }
+
 new ResizeObserver(layout).observe(canvas);
  function hide(){
   pendingCascade=null;pushSurface.removeAttribute('aria-busy');stopImpactMedia();

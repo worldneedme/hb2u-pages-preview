@@ -32,7 +32,9 @@ export function dropCarouselWarm({onlySpeculative=false}={}){
 }
 export async function loadCarouselModel(parse){
  if(modelFailure)throw Error('carousel model failed this visit');
- if(slow()&&job?.state!=='ready'){dropCarouselWarm();throw Error('carousel reduced-data fallback');}
+ // NetworkInformation is an estimate. Chromium may report '3g' even on
+ // a fast link. Do not use it to veto a scene the viewer has chosen to open.
+ if(connection()?.saveData===true&&job?.state!=='ready'){dropCarouselWarm();throw Error('carousel data-saving fallback');}
  const entry=sharedBytes(false);entry.speculative=false;
  let timeout;
  try{
@@ -41,7 +43,7 @@ export async function loadCarouselModel(parse){
    new Promise((_,reject)=>{timeout=setTimeout(()=>{
     if(entry.state==='pending'&&job===entry)dropCarouselWarm();
     reject(Error('carousel model time budget'));
-   },2600);})
+   },11500);})
   ]);
  }finally{
   clearTimeout(timeout);
