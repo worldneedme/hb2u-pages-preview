@@ -591,7 +591,7 @@ bookMotionStyle.textContent=`
 
 @media(prefers-reduced-motion:reduce){.page-corner::after{transition:none}}
 `;
-bookMotionStyle.textContent+="\n/* Phone edition: one top-bound leaf, with a continuous paper margin. */\n.room[data-calendar] {--cal-h:min(73svh,645px,139vw);--cal-w:min(89vw,420px,calc(var(--cal-h)*.72));--cal-c:46.5%}\n.room[data-calendar] .postcard-letter[data-letter-full]:not(.reading-years){touch-action:none;user-select:none;-webkit-user-select:none}\n.room[data-calendar][data-book=true] .postcard-letter[data-stacked].reading-years{--card-w:var(--cal-w);--card-h:var(--cal-h);top:var(--cal-c);overflow:visible;perspective:1050px;perspective-origin:50% 36%;touch-action:none;transition:none;border-radius:2px 2px 5px 5px;box-shadow:0 2px #ac9472,0 4px #d9c6a2,0 6px #9d8262,0 8px #bba586,0 13px 30px #090e15a8;background:var(--paper-tone)}\n.room[data-calendar] .postcard-letter[data-stacked] .book-hinge{inset:0 0 69% 0}\n.room[data-calendar] .postcard-letter[data-stacked] .postcard-years{inset:31% 0 0;touch-action:none}\n.room[data-calendar] .reading-years .year-sheet::after{background:none}\n.room[data-calendar] .reading-years .zodiac-art>img{object-fit:contain;object-position:center}\n.room[data-calendar] .calendar-title::after{content:\"\";position:absolute;top:0;left:0;right:0;height:10px;background:linear-gradient(#5a443d44,transparent);pointer-events:none;z-index:2}\n.room[data-calendar][data-book=true] :is(.year-nav,.postcard-turn){top:calc(var(--cal-c) + var(--cal-h)/2 + 11px)}\n.room[data-calendar][data-book=true] .year-nav{width:var(--cal-w)}\n.room[data-calendar][data-book=true] .book-wind{top:auto;left:50%;right:auto;bottom:max(8px,env(safe-area-inset-bottom));translate:-50% 0;justify-items:center;text-align:center}\n.room[data-calendar] .year-nav button{min-height:42px}\n.room[data-calendar] .calendar-guide{pointer-events:none;position:absolute;left:50%;translate:-50% 0;top:calc(var(--cal-c) - var(--cal-h)/2 - 26px);color:#d9caaa;font:12px/1.15 \"HB2U Traditional Kai\",serif;white-space:nowrap}\n.calendar-guide[hidden],.cal-turn[hidden]{display:none}\n.cal-turn{position:absolute;inset:0;z-index:8;transform-style:preserve-3d;pointer-events:none}\n.cal-band{position:absolute;inset:0 0 auto;transform-origin:50% 0;transform-style:preserve-3d}\n.cal-band-face{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;background:#eee1c5}\n.cal-band-face::after{position:absolute;inset:0;background:#21170d;opacity:var(--cal-band-shade,0);content:\"\"}\n.cal-band-back{transform:rotateX(180deg);background:#e5d4b6}\n.cal-front-print{position:absolute;left:0;right:0;background:#eee1c5;}\n.room .cal-front-print .year-left{inset:0 0 69%;box-shadow:none}\n.room .cal-front-print .zodiac-art{position:absolute;inset:31% 0 0;}\n.cal-base-shadow{position:absolute;inset:0;z-index:7;border-radius:3px;pointer-events:none}\n.cal-intro{position:absolute;z-index:10;perspective:1050px;pointer-events:none;inset:0}\n.cal-intro-paper{position:absolute;background:#f1e8d5;border-radius:2px;box-shadow:0 8px 22px #090d145e;transform-origin:50% 0;overflow:hidden}\n.room[data-calendar] .cal-intro-paper [data-ink]{position:absolute;margin:0;}\n.room[data-domino-active] .calendar-guide,.room[data-calendar][data-book=true] .replay{visibility:hidden}\n@media(max-height:520px){.room[data-calendar]{--cal-h:min(62svh,590px,139vw)}.room[data-calendar] .calendar-guide{top:calc(var(--cal-c) - var(--cal-h)/2 - 20px)}.room[data-calendar][data-book=true] .book-wind{bottom:0}.room[data-calendar] .year-nav button{min-height:34px}}\n";
+bookMotionStyle.textContent+="\n/* Phone edition: one top-bound leaf, with a continuous paper margin. */\n.room[data-calendar] {--cal-h:min(73svh,645px,139vw);--cal-w:min(89vw,420px,calc(var(--cal-h)*.72));--cal-c:46.5%}\n.room[data-calendar] .postcard-letter[data-letter-full]:not(.reading-years){touch-action:none;user-select:none;-webkit-user-select:none}\n.room[data-calendar][data-book=true] .postcard-letter[data-stacked].reading-years{--card-w:var(--cal-w);--card-h:var(--cal-h);top:var(--cal-c);overflow:visible;perspective:1050px;perspective-origin:50% 36%;touch-action:none;transition:none;border-radius:2px 2px 5px 5px;box-shadow:0 2px #ac9472,0 4px #d9c6a2,0 6px #9d8262,0 8px #bba586,0 13px 30px #090e15a8;background:var(--paper-tone)}\n.room[data-calendar] .postcard-letter[data-stacked] .book-hinge{inset:0 0 69% 0}\n.room[data-calendar] .postcard-letter[data-stacked] .postcard-years{inset:31% 0 0;touch-action:none}\n.room[data-calendar] .reading-years .year-sheet::after{background:none}\n.room[data-calendar] .reading-years .zodiac-art>img{object-fit:contain;object-position:center}\n.room[data-calendar] .calendar-title::after{content:\"\";position:absolute;top:0;left:0;right:0;height:10px;background:linear-gradient(#5a443d44,transparent);pointer-events:none;z-index:2}\n.room[data-calendar][data-book=true] :is(.year-nav,.postcard-turn){top:calc(var(--cal-c) + var(--cal-h)/2 + 11px)}\n.room[data-calendar][data-book=true] .year-nav{width:var(--cal-w)}\n.room[data-calendar][data-book=true] .book-wind{top:auto;left:50%;right:auto;bottom:max(8px,env(safe-area-inset-bottom));translate:-50% 0;justify-items:center;text-align:center}\n.room[data-calendar] .year-nav button{min-height:42px}\n.room[data-calendar] .calendar-guide{pointer-events:none;position:absolute;left:50%;translate:-50% 0;top:calc(var(--cal-c) - var(--cal-h)/2 - 26px);color:#d9caaa;font:12px/1.15 \"HB2U Traditional Kai\",serif;white-space:nowrap}\n.calendar-guide[hidden],.cal-turn[hidden]{display:none}\n.cal-turn{position:absolute;inset:0;z-index:8;transform-style:preserve-3d;pointer-events:none}\n.cal-front-print{position:absolute;inset:0;background:var(--paper-tone,#eee1c5)}\n.room .cal-front-print .year-left{inset:0 0 69%;box-shadow:none}\n.room .cal-front-print .zodiac-art{position:absolute;inset:31% 0 0;}\n.cal-base-shadow{position:absolute;inset:0;z-index:7;border-radius:3px;pointer-events:none}\n.cal-intro{position:absolute;z-index:10;perspective:1050px;pointer-events:none;inset:0}\n.cal-intro-paper{position:absolute;background:#f1e8d5;border-radius:2px;box-shadow:0 8px 22px #090d145e;transform-origin:50% 0;overflow:hidden}\n.room[data-calendar] .cal-intro-paper [data-ink]{position:absolute;margin:0;}\n.room[data-domino-active] .calendar-guide,.room[data-calendar][data-book=true] .replay{visibility:hidden}\n@media(max-height:520px){.room[data-calendar]{--cal-h:min(62svh,590px,139vw)}.room[data-calendar] .calendar-guide{top:calc(var(--cal-c) - var(--cal-h)/2 - 20px)}.room[data-calendar][data-book=true] .book-wind{bottom:0}.room[data-calendar] .year-nav button{min-height:34px}}\n";
 bookMotionStyle.textContent+=`
 /* Size the mirror against the stage, not the host browser window. */
 .room {grid-template-columns:minmax(0,1fr)}
@@ -1314,82 +1314,108 @@ function renderLeaf(f,delta,w,h){
  cast(leftShade,darkness*towardsLeft,100*Math.min(1,1+foldX));
 }
 
-// Keep crease-darkening scoped to small ink-independent layers instead of invalidating all print descendants.
-bookMotionStyle.textContent+='\n.cal-band-face::after{display:none}.cal-edge-shade{position:absolute;inset:0;background:#21170d;opacity:0;z-index:2;pointer-events:none}.cal-base-shadow{overflow:hidden}.cal-base-shade{position:absolute;inset:0;background:linear-gradient(180deg,transparent,#312115 50%,transparent);opacity:0;pointer-events:none}';
-const calTurn=document.createElement('div'),calShadow=document.createElement('div');
-const calBaseShade=document.createElement('div');calBaseShade.className='cal-base-shade';calShadow.append(calBaseShade);
-calTurn.className='cal-turn';calShadow.className='cal-base-shadow';
-for(const node of [calShadow,calTurn]){node.hidden=true;node.setAttribute('aria-hidden','true');postcard.append(node);}
-// These two bindings belong to the backing, never to the moving leaf.
-const calendarBindingX=[.245,.755],calendarBindingY=10;
-const bindingOutline='M-2.9 9.3C-10 5-8.4 -6.2-2.9 -8.8 2.9 -11.6 8.1 -5.3 6.4 .6';
-const bindingLight='M-2.8 8.8C-9 4.7-7.4 -6-2.7 -8.2 2.5 -10.9 7.3 -5.3 5.6 .3';
+/*
+ * Binding hole style adapted from Paul O'Brien's Calendar, https://codepen.io/paulobrien/pen/bGBBeXP
+ * Copyright (c) 2021 Paul O'Brien. MIT License.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ *
+ * Top-hinge, two-sided paper and directional cast-shadow design reference:
+ * https://animorio.com/animazioni/calendario-a-fogli/ . No runtime dependency.
+ */
+const calendarBindingX=[.185,.3425,.50,.6575,.815],calendarBindingY=8;
+const bindingOutline='M-1.8 8.1C-7.7 5.2-6.5 -4.4-2.5 -7.4 1.9 -10.8 6.6 -5.5 5.8 -.1';
+const bindingLight='M-1.8 7.8C-7 4.9-6 -4.1-2.25 -7 1.9 -10.1 6 -5.2 5.25 -.15';
 const calBinding=document.createElement('div');calBinding.className='cal-binding';calBinding.setAttribute('aria-hidden','true');
-calBinding.innerHTML=calendarBindingX.map(x=>'<svg style="left:'+x*100+'%" viewBox="-12 -13 24 29" aria-hidden="true" focusable="false"><ellipse cy="10" rx="3.8" ry="2.8" fill="#725536" opacity=".8"/><path d="'+bindingOutline+'" fill="none" stroke="#593e29" stroke-width="3.3" stroke-linecap="round"/><path d="'+bindingLight+'" fill="none" stroke="#c09a59" stroke-width="1.35" stroke-linecap="round"/></svg>').join('');
-postcard.append(calBinding);
+const calendarHoles=()=>calendarBindingX.map(x=>'<i class="cal-binding-hole" style="left:'+x*100+'%"></i>').join('');
+const calHoles=document.createElement('div');calHoles.className='cal-punches';calHoles.setAttribute('aria-hidden','true');calHoles.innerHTML=calendarHoles();
+calBinding.innerHTML=calendarBindingX.map(x=>'<svg style="left:'+x*100+'%" viewBox="-10 -11 20 22" aria-hidden="true" focusable="false"><path d="'+bindingOutline+'" fill="none" stroke="#694e3b" stroke-width="2.45" stroke-linecap="round"/><path d="'+bindingLight+'" fill="none" stroke="#ad8a57" stroke-width="1.05" stroke-linecap="round"/></svg>').join('');
+const calTurn=document.createElement('div'),calShadow=document.createElement('div'),calLeaf=document.createElement('div');
+calTurn.className='cal-turn';calShadow.className='cal-base-shadow';calLeaf.className='cal-leaf';
+calLeaf.innerHTML='<div class="cal-face cal-face-front"><div class="cal-leaf-ink"></div>'+calendarHoles()+'<i class="cal-light"></i></div><div class="cal-face cal-face-back">'+calendarHoles()+'<i class="cal-light"></i></div>';
+calTurn.append(calLeaf);
+for(const n of [calTurn,calShadow]){n.hidden=true;n.setAttribute('aria-hidden','true');}
+postcard.append(calHoles,calShadow,calTurn,calBinding);
 bookMotionStyle.textContent+=`
-.cal-binding{display:none}
- .room[data-calendar][data-book=true] .postcard-letter[data-stacked].reading-years{perspective:2700px}
-.room[data-calendar][data-book=true] .postcard-letter.reading-years>.cal-binding{display:block;position:absolute;inset:0 0 auto;height:0;z-index:9;pointer-events:none}
-.cal-binding svg{position:absolute;top:-13px;width:24px;height:29px;translate:-50% 0;overflow:visible}
+.cal-binding,.cal-punches{display:none}
+.room[data-calendar][data-book=true]{--cal-bind-y:${calendarBindingY}px}
+.room[data-calendar][data-book=true] .postcard-letter[data-stacked].reading-years{perspective:4300px;perspective-origin:50% var(--cal-bind-y)}
+.room[data-calendar][data-book=true] .postcard-letter.reading-years>:is(.cal-binding,.cal-punches){display:block;position:absolute;inset:0 0 auto;height:0;pointer-events:none}
+.cal-punches{z-index:6}
+.cal-binding{z-index:9}
+.cal-binding svg{position:absolute;top:-11px;width:20px;height:22px;translate:-50% 0;overflow:visible}
+.cal-binding-hole{position:absolute;top:var(--cal-bind-y);width:6px;height:4.5px;border-radius:100%;translate:-50% -50%;background:#82694b;box-shadow:inset 0 1px 2px #3d2c23b3,0 1px #fff2cd85;z-index:1}
+.cal-binding-hole::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,#4c3827a8,#cfb88e6b);mask-image:radial-gradient(circle farthest-side at center,transparent 49%,white 50%)}
+.cal-leaf{position:absolute;inset:0;transform-origin:50% var(--cal-bind-y);transform-style:preserve-3d;will-change:transform}
+.cal-face{position:absolute;inset:0;overflow:hidden;border-radius:2px 2px 5px 5px;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--paper-tone,#eee1c5)}
+.cal-face-back{transform:rotateX(180deg);background:linear-gradient(110deg,#e6d5b4,#ecdec1 46%,#e8d8ba)}
+.cal-face-back .cal-binding-hole{top:auto;bottom:calc(var(--cal-bind-y) - 2.25px);translate:-50% 0}
+.cal-leaf-ink,.cal-light{position:absolute;inset:0}
+.cal-light{z-index:2;background:linear-gradient(180deg,#503829b0,#2a21185e 49%,#57412b19 92%);opacity:var(--leaf-shade,0);pointer-events:none}
+.cal-face::after{content:"";position:absolute;inset:auto 0 0;height:1px;background:#9f87645c;z-index:3}
+.cal-face-back::after{inset:0 0 auto}
+.cal-base-shadow{background:linear-gradient(180deg,#392817d4,#48372160 30%,transparent 84%);opacity:0}
 `;
-const calendarBands=Array.from({length:12},()=>{
- const n=document.createElement('div');n.className='cal-band';n.innerHTML='<div class="cal-band-face"><span class="cal-edge-shade"></span></div><div class="cal-band-face cal-band-back"><span class="cal-edge-shade"></span></div>';
- n.shades=[...n.querySelectorAll('.cal-edge-shade')];calTurn.append(n);return n;
-});
+const calLeafInk=calLeaf.querySelector('.cal-leaf-ink'),calBack=calLeaf.querySelector('.cal-face-back');
 const preparedCalendarFaces=new Map();
-function buildCalendarFaces(moving){
+function buildCalendarFace(moving){
  const print=document.createElement('div');print.className='cal-front-print';
  const identity=yearLeft.cloneNode(true);identity.removeAttribute('hidden');identity.querySelector('.turned-left-shadow')?.remove();fillPersonalPage(identity,moving);
  const art=years.querySelector('.zodiac-art').cloneNode(false);
  art.dataset.year=String(moving);delete art.dataset.printReady;
  const img=warmPrint(moving)?.cloneNode();
- if(img){img.alt='生肖'+zodiacFor(moving,moving===birthYear?zodiacBirthDate:null).name;art.append(img);}
+ if(img){img.alt='';art.append(img);}
  print.append(identity,art);
- return calendarBands.map(()=>print.cloneNode(true));
+ print.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+ return print;
 }
 function stageNextCalendarFaces(y,token){
- // Build one detached set only when the browser has idle time during the current leaf.
- // Never add timeout pressure to a busy frame; the normal path builds on demand.
  if(typeof requestIdleCallback!=='function'||y>=2026)return;
  requestIdleCallback(deadline=>{
   if(token!==bookToken||!bookMode||!isCalendar()||deadline.timeRemaining()<4)return;
   if(!preparedCalendarFaces.has(y)){
    preparedCalendarFaces.clear();
-   preparedCalendarFaces.set(y,buildCalendarFaces(y));
+   preparedCalendarFaces.set(y,buildCalendarFace(y));
   }
  });
 }
 function prepareCalendar(delta,old,target){
- const w=postcard.clientWidth,h=postcard.clientHeight,step=h/calendarBands.length,moving=delta>0?old:target;
- const faces=preparedCalendarFaces.get(moving)||buildCalendarFaces(moving);
+ const moving=delta>0?old:target;
+ calLeafInk.replaceChildren(preparedCalendarFaces.get(moving)||buildCalendarFace(moving));
  preparedCalendarFaces.clear();
- calendarBands.forEach((node,i)=>{
-  node.style.height=(step+.7)+'px';const face=faces[i];face.style.height=h+'px';face.style.top=(-i*step)+'px';
-  node.firstElementChild.replaceChildren(face,node.shades[0]);
- });
  if(delta>0){paintPrint(target);paintYearLabel(target);}
- calTurn.hidden=calShadow.hidden=false;
- return f=>{
-  const u=delta>0?smooth(f):1-smooth(f),flex=Math.sin(Math.PI*u);
-  const angleAt=i=>Math.PI*u+.66*flex*((i+.5)**2/calendarBands.length**2-.18);
-  // Rotate the top band around the line through the two punched holes.
-  // The ring centers stay put even when the paper rolls off the page.
-  const rootAngle=angleAt(0);
-  let y=calendarBindingY*(1-Math.cos(rootAngle)),z=-calendarBindingY*Math.sin(rootAngle);
-  for(let i=0;i<calendarBands.length;i++){
-   const a=(i+.5)/calendarBands.length,theta=angleAt(i),node=calendarBands[i];
-   node.style.transform='translate3d(0,'+y+'px,'+z+'px) rotateX('+theta+'rad)';
-   const shade=String(.16*flex*(.5+.5*a)*Math.abs(Math.sin(theta)));
-   node.shades[0].style.opacity=node.shades[1].style.opacity=shade;
-   y+=step*Math.cos(theta);z+=step*Math.sin(theta);
-  }
-  const at=100*clamp(y/h), width=8+21*flex, dark=.27*Math.pow(flex,.82);
-  calBaseShade.style.transform='translateY('+(at-50)+'%) scaleY('+(.02*width)+')';
-  calBaseShade.style.opacity=String(dark);
+ const paint=p=>{
+  const u=delta>0?clamp(p):1-clamp(p), lift=Math.sin(Math.PI*u);
+  calLeaf.style.transform='rotateX('+(180*u)+'deg)';
+  calLeaf.style.setProperty('--leaf-shade',String(.43*lift));
+  // Retire the back only after crossing the rings; reverse is the exact same path.
+  const exit=1-smooth((u-.70)/.24);
+  calBack.style.opacity=u<=.70?'1':String(exit);
+  calShadow.style.opacity=String(.31*Math.pow(lift,.85)*(1-.50*u));
  };
+ paint(0);
+ calTurn.hidden=calShadow.hidden=false;
+ return paint;
 }
 function resetCalendar(){calTurn.hidden=calShadow.hidden=true;}
+function animateCalendar(paint,from,to,ms,token,begun=null,slope=0){
+ // Cubic Hermite: match the release direction, then arrive with zero velocity.
+ const a=Math.min(1.7,Math.max(0,slope));
+ return animateLeaf(t=>{const t2=t*t;const ease=t2*(3-2*t)+a*t*(1-t)*(1-t);paint(from+(to-from)*ease);},0,1,ms,token,begun);
+}
 // Align the same sheet with the calendar before it can turn about the binding.
 function stageCalendarPaper(source){
  if(reduced||!source?.width||!source?.height||!Element.prototype.animate)return null;
@@ -1491,11 +1517,12 @@ async function runTurn(delta,pageDuration=turnMs,windOrigin=null,holdOrigin=null
  // A cold decode may finish after the person stopped blowing. No new leaf should lift then.
  if(windOrigin&&(windOrigin.burst!==burstStart||!freshBookWind(performance.now()))){windMark('expired-before-paint');finishTurn(old,token);return;}
  if(windOrigin){windMark('turn-launch');if(!auditHeld)primeWindPrint(target+1);}
+ if(isCalendar()) pageDuration=windOrigin?Math.max(pageDuration,188):570;
  if(delta>0)settleCalendarCue();
  hbdSound.paperTurn(delta,reduced?125:pageDuration);
  if(!reduced){
   if(isCalendar()){
-   const paint=prepareCalendar(delta,old,target);paint(0);if(windOrigin&&!auditHeld)stageNextCalendarFaces(target,token);await animateLeaf(paint,0,1,pageDuration,token,windOrigin?performance.now():null);
+   const paint=prepareCalendar(delta,old,target);if(windOrigin&&!auditHeld)stageNextCalendarFaces(target,token);await animateCalendar(paint,0,1,pageDuration,token,windOrigin?performance.now():null);
   }else if(narrowBook.matches){
    const panel=years.querySelector('.zodiac-art'), outgoing=panel.cloneNode(true);
    outgoing.classList.add('portrait-leaf');outgoing.setAttribute('aria-hidden','true');
@@ -1546,7 +1573,14 @@ function moveLeafDrag(e){
    g.old=nowYear;g.target=target;g.token=++bookToken;turning=true;activeTarget=target;if(g.cal)manualWindPause();g.paint=g.cal?prepareCalendar(g.delta,g.old,g.target):prepareLeaf(g.delta,g.old,g.target);
   }
  }
- g.progress=clamp(dx/Math.max(84,g.cal?postcard.clientHeight*.48:years.clientWidth*.72))*.91;g.paint(g.progress);
+ const travel=clamp(dx/Math.max(84,g.cal?postcard.clientHeight*.48:years.clientWidth*.72));
+ const next=g.cal&&!g.coda?travel*(.78+.13*travel):travel*.91;
+ if(g.cal&&!g.coda){
+  const t=performance.now(),prev=g.lastMove??t,dt=t-prev;
+  if(dt>=6)g.leafSpeed=(next-g.progress)/dt;
+  g.lastMove=t;
+ }
+ g.progress=next;g.paint(next);
  if(!g.coda&&!g.paperGrain&&g.progress>=.085){g.paperGrain=true;hbdSound.paperTurn(g.delta,145,'lift');}
 }
 // Commit the same gesture whether the next illustration is decoded or still loading.
@@ -1566,9 +1600,13 @@ async function endDrag(e,cancel=false){
    if(advance){launchDomino(g);return;}
    await podium.retract();turnNav.removeAttribute('data-calendar-cue-drag');finishTurn(g.old,g.token);return;
   }
-  const duration=advance?Math.max(130,turnMs*(1-g.progress)):180;
+  const duration=g.cal?(advance?Math.max(215,550*(1-g.progress)):245):(advance?Math.max(130,turnMs*(1-g.progress)):180);
   if(!cancel)hbdSound.paperTurn(advance?g.delta:-g.delta,duration,advance?'release':'return');
-  await animateLeaf(g.paint,g.progress,advance?1:0,duration,g.token);
+  if(g.cal){
+   const remaining=(advance?1:0)-g.progress;
+   const slope=Math.abs(remaining)>.05&&performance.now()-g.lastMove<80?(g.leafSpeed||0)*duration/remaining:0;
+   await animateCalendar(g.paint,g.progress,advance?1:0,duration,g.token,null,slope);
+  }else await animateLeaf(g.paint,g.progress,advance?1:0,duration,g.token);
   finishTurn(advance?g.target:g.old,g.token);
  }else if(!cancel){
   const dx=g.x-e.clientX,dy=Math.abs(g.y-e.clientY);
@@ -2339,9 +2377,9 @@ function drawFixedBinding(x,y,pw,opacity){
  g.save();g.globalAlpha=opacity;
  for(const u of calendarBindingX){
   g.save();g.translate(x+pw*u,y);
-  g.beginPath();g.ellipse(0,calendarBindingY,3.8,2.8,0,0,Math.PI*2);g.fillStyle='#725536cc';g.fill();
-  g.lineCap='round';g.strokeStyle='#593e29';g.lineWidth=3.3;g.stroke(bindingPaths[0]);
-  g.strokeStyle='#c09a59';g.lineWidth=1.35;g.stroke(bindingPaths[1]);
+  g.beginPath();g.ellipse(0,calendarBindingY,3,2.25,0,0,Math.PI*2);g.fillStyle='#725536cc';g.fill();
+  g.lineCap='round';g.strokeStyle='#694e3b';g.lineWidth=2.45;g.stroke(bindingPaths[0]);
+  g.strokeStyle='#ad8a57';g.lineWidth=1.05;g.stroke(bindingPaths[1]);
   g.restore();
  }
  g.restore();
@@ -2756,7 +2794,7 @@ action.addEventListener('click',go);reset.addEventListener('click',()=>{hide();o
   const x=box.left-b.left,y=box.top-b.top,half=split?box.width*.5:box.width;
   pageFrom={x:x+(split?half:0),y,w:half,h:box.height};held=painted=clamp(progress)*.72;tweenStart=null;leftPage=split?{x,y,w:half,h:box.height}:null;
   const clone=source.cloneNode(true);clone.removeAttribute('id');clone.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
-  clone.querySelectorAll('button,.cal-turn,.cal-base-shadow,.cal-binding').forEach(e=>e.remove());
+  clone.querySelectorAll('button,.cal-turn,.cal-base-shadow,.cal-binding,.cal-punches').forEach(e=>e.remove());
   clone.hidden=false;clone.style.setProperty('inset','0','important');clone.style.setProperty('width','100%','important');clone.style.setProperty('height','100%','important');clone.style.setProperty('margin','0','important');clone.style.setProperty('transform','none','important');clone.style.setProperty('opacity','1','important');clone.style.setProperty('box-shadow','none','important');
   if(split){
    const leftClone=clone.cloneNode(true);
