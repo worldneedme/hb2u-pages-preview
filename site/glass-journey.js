@@ -638,7 +638,8 @@ bookMotionStyle.textContent+=`
 .envelope-up-cue{display:none;pointer-events:none}
 .room[data-calendar][data-journey="closed-letter"] .envelope-up-cue{
  display:inline-flex;position:absolute;align-items:center;gap:4px;left:50%;translate:-50% 0;
- top:calc(var(--seal-y) - min(24vw,105px));z-index:6;
+ /* Closed envelope: 53% of its height lies below its seal anchor. */
+ top:calc(var(--seal-y) + min(24.66vw,145px) + 14px);z-index:6;
  font:500 12px/1.3 system-ui,sans-serif;color:#e9dec5;white-space:nowrap;
 }
 .envelope-up-cue svg{width:20px;height:20px;color:#f5dfad}
@@ -661,10 +662,22 @@ bookMotionStyle.textContent+=`
  overflow:visible;scale:1;
 }
 .room[data-calendar][data-book=true] .year-nav .year-next[data-vertical-turn]{
- position:absolute;inset-inline-end:0;top:0;display:inline-flex;justify-content:center;align-items:center;gap:3px;
+ position:absolute;left:50%;right:auto;top:0;translate:-50% 0;display:inline-flex;justify-content:center;align-items:center;gap:3px;
  width:auto;min-width:44px;height:44px;padding:0 8px;
  color:#3f493b;background:#f7ecd4;border-radius:999px;border:1px solid #887859;
  font:500 12px/1.2 system-ui,sans-serif;white-space:nowrap;
+ transition:opacity .15s ease-out;
+}
+.room[data-calendar][data-book=true] .year-nav[data-calendar-cue-drag] .year-next[data-vertical-turn],
+.room[data-calendar][data-book=true] .year-nav[data-calendar-cue-done] .year-next[data-vertical-turn]:not(:focus-visible){
+ opacity:0;pointer-events:none;
+}
+.room[data-calendar][data-book=true]:not([data-domino-active]) .postcard-turn{
+ left:calc(50% - var(--cal-w)/2);right:auto;translate:none;
+ margin:0;font-size:12px;min-width:44px;justify-content:center;padding-inline:3px;
+}
+@media(prefers-reduced-motion:reduce){
+ .room[data-calendar][data-book=true] .year-nav .year-next[data-vertical-turn]{transition:none}
 }
 .room[data-calendar][data-book=true] .year-nav .year-next[data-vertical-turn] svg{width:18px;height:18px;flex:none;color:#456352}
 .room[data-calendar][data-book=true] .year-nav .year-prev:not(:focus-visible){
@@ -698,6 +711,12 @@ const yrPrev=turnNav.querySelector('.year-prev'),yrNext=turnNav.querySelector('.
 const sidewaysLeafArrow=dir=>'<svg class="year-turn-arrow" viewBox="-12 -11 24 24" aria-hidden="true" focusable="false"><g'+(dir<0?' transform="scale(-1 1)"':'')+'><path d="M-11 5C-9-6-2-8 10-2M4-7 10-2 3 1" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
 const verticalLeafArrow=dir=>gestureArrow(dir<0?90:-90,'year-turn-arrow');
 let navIsVertical=null;
+function settleCalendarCue(){
+ if(isCalendar()){
+  turnNav.setAttribute('data-calendar-cue-done','');
+  turnNav.removeAttribute('data-calendar-cue-drag');
+ }
+}
 function syncCalendarArrows(){
  const isVertical=isCalendar();if(navIsVertical===isVertical)return;navIsVertical=isVertical;
  const icons=isVertical?verticalLeafArrow:sidewaysLeafArrow;
@@ -771,6 +790,7 @@ for(const [button,dir] of [[yrPrev,-1],[yrNext,1]]){
  button.addEventListener('pointerdown',e=>{
   if(!e.isPrimary||e.button!==0)return;
   if(!pageHold)blockControlClick=null;
+  if(button===yrNext&&isCalendar())return; // The calendar cue itself accepts taps or the same upward drag as the paper.
   if(!button.disabled)beginPageHold(e,button,dir);
  });
  button.addEventListener('pointermove',e=>movePageHold(e,button));
@@ -780,6 +800,7 @@ for(const [button,dir] of [[yrPrev,-1],[yrNext,1]]){
  button.addEventListener('blur',()=>{if(pageHold?.node===button)endPageHold();});
  button.addEventListener('click',e=>{
   if((e.detail>0||e.pointerType)&&blockControlClick===button){blockControlClick=null;e.preventDefault();return;}
+  if(button===yrNext&&isCalendar()&&nowYear===2026&&!turning)settleCalendarCue();
   turnYear(dir,true);
  });
 }
@@ -1450,6 +1471,7 @@ async function runTurn(delta,pageDuration=turnMs,windOrigin=null,holdOrigin=null
  // A cold decode may finish after the person stopped blowing. No new leaf should lift then.
  if(windOrigin&&(windOrigin.burst!==burstStart||!freshBookWind(performance.now()))){windMark('expired-before-paint');finishTurn(old,token);return;}
  if(windOrigin){windMark('turn-launch');if(!auditHeld)primeWindPrint(target+1);}
+ if(delta>0)settleCalendarCue();
  hbdSound.paperTurn(delta,reduced?125:pageDuration);
  if(!reduced){
   if(isCalendar()){
@@ -1467,20 +1489,29 @@ async function runTurn(delta,pageDuration=turnMs,windOrigin=null,holdOrigin=null
 }
 corners.forEach((el,i)=>el.addEventListener('click',e=>{if(!e.detail)turnYear(i===0?-1:1,true);}));
 room.addEventListener('keydown',e=>{const keys=isCalendar()?['ArrowUp','ArrowDown']:['ArrowRight','ArrowLeft'];if(dominoShown||!bookMode||!keys.includes(e.key))return;e.preventDefault();turnYear(e.key===keys[0]?1:-1);});
-postcard.addEventListener('pointerdown',e=>{
- if(!bookMode||viewPending||!e.isPrimary||e.button!==0)return;
+function beginLeafDrag(e){
+ if(drag||!bookMode||viewPending||!e.isPrimary||e.button!==0)return;
+ const onCue=e.currentTarget===yrNext;
+ if(onCue&&(!isCalendar()||yrNext.disabled))return;
  if(dominoShown||turning)return;
  const corner=e.target.closest('.page-corner'),cal=isCalendar(),mobile=!cal&&narrowBook.matches&&e.pointerType==='touch';
  if(!corner&&!mobile&&!cal)return;
  // The last sheet requires a NEW deliberate gesture after 2026 has settled.
  const finalReady=nowYear===2026&&(cal?e.pointerType==='touch':corner===corners[1]&&e.pointerType==='mouse');
- drag={id:e.pointerId,x:e.clientX,y:e.clientY,delta:corner?(corner===corners[0]?-1:1):0,corner:Boolean(corner),mobile,cal,finalReady,progress:0};
- postcard.setPointerCapture(e.pointerId);
-});
-postcard.addEventListener('pointermove',e=>{
- const g=drag;if(!g||g.id!==e.pointerId||g.mobile||reduced)return;
- if(g.cal&&!g.delta){const lift=g.y-e.clientY;if(Math.abs(lift)>12&&Math.abs(lift)>Math.abs(g.x-e.clientX)*1.2)g.delta=lift>0?1:-1;}
- if(!g.delta)return;
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,delta:corner?(corner===corners[0]?-1:1):0,corner:Boolean(corner),mobile,cal,finalReady,progress:0,onCue};
+ e.currentTarget.setPointerCapture(e.pointerId);
+}
+function moveLeafDrag(e){
+ const g=drag;if(!g||g.id!==e.pointerId||g.mobile)return;
+ if(g.cal&&!g.delta){
+  const lift=g.y-e.clientY;
+  if(Math.abs(lift)>12&&Math.abs(lift)>Math.abs(g.x-e.clientX)*1.2)g.delta=lift>0?1:-1;
+ }
+ if(g.cal&&!turnNav.hasAttribute('data-calendar-cue-done')){
+  const lift=g.y-e.clientY;
+  turnNav.toggleAttribute('data-calendar-cue-drag',g.delta>0&&lift>12&&lift>Math.abs(g.x-e.clientX)*1.2);
+ }
+ if(!g.delta||reduced)return;
  const dx=(g.cal?g.y-e.clientY:g.x-e.clientX)*g.delta,dy=Math.abs(g.cal?g.x-e.clientX:g.y-e.clientY);
  if(!g.paint){
   if(turning||dx<9||dy>dx*1.25)return;
@@ -1497,7 +1528,7 @@ postcard.addEventListener('pointermove',e=>{
  }
  g.progress=clamp(dx/Math.max(84,g.cal?postcard.clientHeight*.48:years.clientWidth*.72))*.91;g.paint(g.progress);
  if(!g.coda&&!g.paperGrain&&g.progress>=.085){g.paperGrain=true;hbdSound.paperTurn(g.delta,145,'lift');}
-});
+}
 // Commit the same gesture whether the next illustration is decoded or still loading.
 function calendarRelease(g,e){
  const lift=g.y-e.clientY,side=Math.abs(g.x-e.clientX);
@@ -1505,11 +1536,15 @@ function calendarRelease(g,e){
 }
 async function endDrag(e,cancel=false){
  const g=drag;if(!g||g.id!==e.pointerId)return;drag=null;
+ const direction=g.cal&&!cancel?calendarRelease(g,e):0;
+ const forward=direction===1&&(!g.paint||g.delta===1);
+ if(g.onCue&&(cancel||Math.hypot(g.x-e.clientX,g.y-e.clientY)>12))blockControlClick=yrNext;
+ if(forward)settleCalendarCue();
  if(g.paint){
   const advance=!cancel&&(g.cal?calendarRelease(g,e)===g.delta:g.progress>.23);
   if(g.coda){
    if(advance){launchDomino(g);return;}
-   await podium.retract();finishTurn(g.old,g.token);return;
+   await podium.retract();turnNav.removeAttribute('data-calendar-cue-drag');finishTurn(g.old,g.token);return;
   }
   const duration=advance?Math.max(130,turnMs*(1-g.progress)):180;
   if(!cancel)hbdSound.paperTurn(advance?g.delta:-g.delta,duration,advance?'release':'return');
@@ -1525,9 +1560,16 @@ async function endDrag(e,cancel=false){
   else if(g.mobile){if(Math.abs(dx)>32&&Math.abs(dx)>dy*1.2)turnYear(dx>0?1:-1);}
   else if(Math.abs(dx)<9&&dy<13)turnYear(g.delta,g.corner);
  }
+ turnNav.removeAttribute('data-calendar-cue-drag');
  if(flushPhoneLayout())updateBook();
 }
-postcard.addEventListener('pointerup',e=>endDrag(e));postcard.addEventListener('pointercancel',e=>endDrag(e,true));postcard.addEventListener('lostpointercapture',e=>endDrag(e,true));
+for(const node of [postcard,yrNext]){
+ node.addEventListener('pointerdown',beginLeafDrag);
+ node.addEventListener('pointermove',moveLeafDrag);
+ node.addEventListener('pointerup',e=>endDrag(e));
+ node.addEventListener('pointercancel',e=>endDrag(e,true));
+ node.addEventListener('lostpointercapture',e=>endDrag(e,true));
+}
 let viewPending=false,viewToken=0;
 const runPaper=(node,frames,duration,easing)=>reduced||!node.animate?null:node.animate(frames,{duration,easing,fill:'both'});
 const restingPaper='translate(-50%,-50%)';
@@ -1770,6 +1812,18 @@ function positionLetter(p,metal,visibility=1){
 }
 let pocketGeometry=null, letterFoley=0;
 const openPoseCache=new Map();
+const sealEdgeProbe=document.createElement('i');
+sealEdgeProbe.setAttribute('aria-hidden','true');
+sealEdgeProbe.style.cssText='position:absolute;inset:auto 0 0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px);';
+finale.append(sealEdgeProbe);
+let sealSafeBottom=0,sealRoomTop=0;
+function measureSealBottom(){
+ sealSafeBottom=parseFloat(getComputedStyle(sealEdgeProbe).paddingBottom)||0;
+ sealRoomTop=finale.getBoundingClientRect().top;
+}
+window.visualViewport?.addEventListener('resize',measureSealBottom);
+window.visualViewport?.addEventListener('scroll',measureSealBottom);
+window.addEventListener('resize',measureSealBottom);
 function writeOpenPose(el,key,value){
  if(openPoseCache.get(key)===value)return;
  openPoseCache.set(key,value);el.style.setProperty(key,value);
@@ -1777,7 +1831,7 @@ function writeOpenPose(el,key,value){
 function openLetter(){
  pocketGeometry=null;
  if(stage!=='closed-letter')return;
- openPoseCache.clear();
+ openPoseCache.clear();measureSealBottom();
  idlePrint(birthYear);if(birthYear)idlePrint(birthYear+1);
  autoOpenArmed=!isCalendar()&&phoneView.matches&&!landscapeView.matches;
  letterFoley=0;sealOpenedAt=performance.now();finale.dataset.open='true';seal.setAttribute('aria-expanded','true');
@@ -1812,12 +1866,16 @@ function trackEnvelopeRetreat(){
 function drawEnvelopeOpening(t){
  if(room.dataset.landing==='letter-ready'){trackEnvelopeRetreat();return;}
  const age=Math.max(0,(t-sealOpenedAt)/1000), at=reduced?2.92:age;
- const sealR=worldPose(1).r, peel=smooth((at-.055)/.30), clear=smooth((at-.17)/.73);
+ const sealR=worldPose(1).r, peel=smooth((at-.055)/.30);
+ const mobileSeal=isCalendar(), clear=smooth((at-.17)/(mobileSeal?1.07:.73));
  const crack=smooth((at-.38)/.29), unfold=smooth((at-.58)/.83);
- // The seal travels straight down; the flap and letter move up.
- // Keep the full coin on-screen while the two directions separate.
- const envelopeWidth=Math.min(w*.79,490);
- const sealDrop=Math.max(0,Math.min(envelopeWidth*.235,h*.91-worldPose(1).y-sealR));
+ // The seal and letter move in opposite directions. On mobile, hit the
+ // bottom edge first, leaving room for the full round seal and home indicator.
+ const envelopeWidth=Math.min(w*.79,490), middle=worldPose(1).y;
+ const visual=window.visualViewport;
+ const visible=visual?Math.min(h,visual.height+visual.offsetTop-sealRoomTop):h;
+ const sealDrop=Math.max(0,mobileSeal?visible-sealSafeBottom-4-sealR*1.14-middle:
+  Math.min(envelopeWidth*.235,h*.91-middle-sealR));
  if(at>=.57&&letterFoley===0){hbdSound.hit('page');letterFoley=1;}
  if(at>=.73&&letterFoley===1){if(!reduced)hbdSound.hit('extract');letterFoley=2;}
  writeOpenPose(finale,'--paper-turn',(8.5*crack+163.5*unfold)+'deg');
@@ -1825,7 +1883,7 @@ function drawEnvelopeOpening(t){
  writeOpenPose(finale,'--seal-shift','0px');
  writeOpenPose(finale,'--seal-tilt',(-9*peel-7*clear)+'deg');
  writeOpenPose(finale,'--seal-roll',(-3*peel+10*clear)+'deg');
- writeOpenPose(finale,'--seal-embers',String(1-smooth((at-(isCalendar()?1.40:.94))/(isCalendar()?.29:.34))));
+ writeOpenPose(finale,'--seal-embers',String(1-smooth((at-(mobileSeal?1.35:.94))/(mobileSeal?.32:.34))));
  writeOpenPose(finale,'--seam-beam',String(crack*(1-smooth((at-.78)/.63))));
  writeOpenPose(finale,'--lining-glow',String(smooth((at-.53)/1.05)));
  writeOpenPose(finale,'--opening-aperture',(smooth((at-.48)/1.02)*100)+'%');
@@ -2004,7 +2062,7 @@ control.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')releasePres
 window.addEventListener('blur',()=>releasePressure(false));
 window.addEventListener('pagehide',()=>releasePressure(false));
 document.addEventListener('visibilitychange',()=>{syncFXVisibility();if(document.hidden)releasePressure(false);else if(stage==='snow'||stage==='moon')last=0;});
-replay.addEventListener('click',()=>{hbdSound.stop();podium.hide();delete room.dataset.dominoActive;postcard.removeAttribute('data-pocket-retreat');clearCrease(creaseRun);portraitInk=null;autoOpening=null;dominoShown=false;postcard.inert=false;turnNav.inert=false;windUI.inert=false;touch=false;snowHoldAt=snowReleaseAt=moonFirstFrameAt=null;boost=0;fractureTime=0;charge=0;armed=false;releasing=false;sealOpenedAt=0;cardReady=false;letterSettling=false;letterSettleToken++;stopBookWind();windUI.hidden=true;viewToken++;viewPending=false;postcardControl.disabled=false;bookMode=false;turning=false;nowYear=null;queuedTurns=[];activeTarget=null;drag=null;years.querySelector('.portrait-leaf')?.remove();renderLayout();bookToken++;turnNav.hidden=true;years.hidden=yearLeft.hidden=bookHinge.hidden=true;delete postcard.dataset.hinged;[...postcard.getAnimations(),...bookHinge.getAnimations()].forEach(a=>a.cancel());postcard.classList.remove('reading-years','paper-out');finale.classList.remove('envelope-away');resetLeaf();postcard.hidden=true;postcardControl.hidden=true;postcard.removeAttribute('data-letter-full');postcard.removeAttribute('data-phone-unfold');delete postcard.dataset.view;postcard.style.removeProperty('--letter-reveal');postcard.style.removeProperty('--letter-pull');postcard.style.removeProperty('--letter-mask');postcard.style.removeProperty('--letter-mask-top');finale.style.removeProperty('--envelope-exit');delete room.dataset.landing;delete finale.dataset.open;for(const key of ['--seal-lift','--seal-shift','--seal-tilt','--seal-roll','--seam-beam','--lining-glow','--opening-aperture','--box-show','--box-rise','--box-angle','--box-light','--look-x','--look-y'])finale.style.removeProperty(key);finale.style.removeProperty('--seal-embers');finale.style.removeProperty('--paper-turn');seal.setAttribute('aria-expanded','false');whiteout?.reset();Object.assign(portable,{d:0,t:40,wind:0,speed:70/3.6});whiteoutCanvas.style.opacity='0';if(inspect){bridgeStart=0;setStage('bridge');return;}if(jump==='letter'&&stage==='open-letter'){setStage('closed-letter');seal.focus({preventScroll:true});return;}setStage('seal');});
+replay.addEventListener('click',()=>{turnNav.removeAttribute('data-calendar-cue-done');turnNav.removeAttribute('data-calendar-cue-drag');hbdSound.stop();podium.hide();delete room.dataset.dominoActive;postcard.removeAttribute('data-pocket-retreat');clearCrease(creaseRun);portraitInk=null;autoOpening=null;dominoShown=false;postcard.inert=false;turnNav.inert=false;windUI.inert=false;touch=false;snowHoldAt=snowReleaseAt=moonFirstFrameAt=null;boost=0;fractureTime=0;charge=0;armed=false;releasing=false;sealOpenedAt=0;cardReady=false;letterSettling=false;letterSettleToken++;stopBookWind();windUI.hidden=true;viewToken++;viewPending=false;postcardControl.disabled=false;bookMode=false;turning=false;nowYear=null;queuedTurns=[];activeTarget=null;drag=null;years.querySelector('.portrait-leaf')?.remove();renderLayout();bookToken++;turnNav.hidden=true;years.hidden=yearLeft.hidden=bookHinge.hidden=true;delete postcard.dataset.hinged;[...postcard.getAnimations(),...bookHinge.getAnimations()].forEach(a=>a.cancel());postcard.classList.remove('reading-years','paper-out');finale.classList.remove('envelope-away');resetLeaf();postcard.hidden=true;postcardControl.hidden=true;postcard.removeAttribute('data-letter-full');postcard.removeAttribute('data-phone-unfold');delete postcard.dataset.view;postcard.style.removeProperty('--letter-reveal');postcard.style.removeProperty('--letter-pull');postcard.style.removeProperty('--letter-mask');postcard.style.removeProperty('--letter-mask-top');finale.style.removeProperty('--envelope-exit');delete room.dataset.landing;delete finale.dataset.open;for(const key of ['--seal-lift','--seal-shift','--seal-tilt','--seal-roll','--seam-beam','--lining-glow','--opening-aperture','--box-show','--box-rise','--box-angle','--box-light','--look-x','--look-y'])finale.style.removeProperty(key);finale.style.removeProperty('--seal-embers');finale.style.removeProperty('--paper-turn');seal.setAttribute('aria-expanded','false');whiteout?.reset();Object.assign(portable,{d:0,t:40,wind:0,speed:70/3.6});whiteoutCanvas.style.opacity='0';if(inspect){bridgeStart=0;setStage('bridge');return;}if(jump==='letter'&&stage==='open-letter'){setStage('closed-letter');seal.focus({preventScroll:true});return;}setStage('seal');});
 if(inspect)replay.textContent='重播跨年衔接';
 bookMotionStyle.textContent+="\n.domino-finale{position:absolute;inset:0;overflow:hidden;z-index:29;isolation:isolate;color:#48382b;outline:none;background:#080b14}\n.domino-finale[hidden],.domino-finale [hidden]{display:none!important}\n.domino-finale canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}\n.domino-finale .domino-push{position:absolute;display:block;z-index:1;padding:0;margin:0;border:0;border-radius:5px;background:transparent;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent}.domino-push:active{cursor:grabbing}.domino-push:focus-visible{outline:1px solid #62452e;outline-offset:4px}\n.domino-ink{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0;pointer-events:none;border-radius:2px}\n.domino-finale footer{z-index:2;position:absolute;left:12px;right:12px;bottom:max(20px,env(safe-area-inset-bottom));text-align:center;font:13px/1.4 system-ui;pointer-events:none}\n.domino-finale footer > div,.domino-finale label{margin-top:7px}\n.domino-finale button,.domino-finale label{pointer-events:auto}\n.domino-finale button{border:1px solid #72543c70;border-radius:999px;padding:.65em 1em;margin:2px 4px;background:#f6eedeee;color:#48382b;cursor:pointer;font:inherit}\n .domino-finale:is([data-phase=turn],[data-phase=scrub],[data-phase=retract]) footer{visibility:hidden}\n.domino-finale:is([data-phase=scrub],[data-phase=retract]){pointer-events:none}\n";
 const podium=createDominoFinale(room,hbdSound,()=>{
@@ -2238,8 +2296,8 @@ function drawPushArrow(quad){
  g.shadowColor='#fdf6e7';g.shadowBlur=2;
  g.stroke(sharedGestureArrow);g.restore();
 }
-function showPhase(p){phase=p;pushSurface.hidden=p!=='ready';layer.dataset.phase=p;layer.dataset.view=view;reset.hidden=p!=='ready'&&(p!=='done'||view==='mobile');action.hidden=['done','page','turn','scrub','retract'].includes(p)||(view==='desktop'&&p==='cascade');action.disabled=p!=='ready';action.textContent=p==='ready'?'推第一塊':p==='turn'?'末頁正在翻起':p==='cascade'?'骨牌依次倒下':'翻過末頁';
-hint.textContent={page:view==='mobile'?'從末頁下緣向上滑':'把右頁向左翻',turn:'保留原來的紙邊',ready:'沿箭頭向右推，也可輕點第一塊',cascade:'骨牌依次倒下…',done:''}[p]}
+function showPhase(p){phase=p;pushSurface.hidden=p!=='ready';layer.dataset.phase=p;layer.dataset.view=view;reset.hidden=p!=='ready'&&(p!=='done'||view==='mobile');action.hidden=p!=='ready';action.disabled=p!=='ready';action.textContent='推第一塊';hint.hidden=p==='cascade'||p==='done';
+hint.textContent={page:view==='mobile'?'從末頁下緣向上滑':'把右頁向左翻',turn:'保留原來的紙邊',ready:'沿箭頭向右推，也可輕點第一塊',cascade:'',done:''}[p]}
 function go(){if(phase==='page'||phase==='scrub'){commit()}else if(phase==='ready'){launch=drag*.30;drag=0;start=performance.now();impactClock.start(start);showPhase('cascade')}request()}
 function replay(){hbdSound.stop();impactClock.suspend();launch=0;drag=0;gesture=null;hit=null;showPhase('page');request()}
 const text=(s,x,y,size,color='#5e4839',font='Georgia',align='center')=>{g.fillStyle=color;g.font=size+'px '+font;g.textAlign=align;g.textBaseline='middle';g.fillText(s,x,y)};
