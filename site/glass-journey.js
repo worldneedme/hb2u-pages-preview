@@ -923,9 +923,10 @@ gestureCueStyle.textContent=`
 }
 .carousel-credit{position:absolute;z-index:3;left:50%;bottom:max(24px,calc(env(safe-area-inset-bottom) + 16px));translate:-50% 0;
  margin:0;width:max-content;max-width:85%;white-space:normal;overflow-wrap:anywhere;text-align:center;pointer-events:none;
- color:#524331;text-shadow:0 1px 2px #fff3d5;font:500 clamp(12px,2.9vw,15px)/1.2 "Playfair Display",Georgia,serif;letter-spacing:.045em;
+ color:#262321;font:400 .8rem/1.25 sans-serif;letter-spacing:normal;
  opacity:0;transition:opacity .23s ease}
-[data-carousel-handoff=painted]:is([data-model-stage=musicbox-rises],[data-model-stage=carousel]) .carousel-credit{opacity:1}
+[data-carousel-handoff=painted]:is([data-model-stage=musicbox-rises],[data-model-stage=carousel]) .carousel-credit{opacity:.7}
+.carousel-credit .brand-x{color:#ff3e3e}
 @media(prefers-reduced-motion:reduce){.carousel-credit{transition:none}}
 `;
 document.head.append(gestureCueStyle);
@@ -3834,7 +3835,9 @@ function openCarousel(motionDriven){
  shell.style.cssText='position:absolute;inset:0;overflow:hidden;z-index:50;visibility:hidden;pointer-events:none';
  const close=document.createElement('button');close.type='button';close.className='hbd-carousel-replay';close.textContent='從頭重看';close.style.cssText='position:absolute;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:3;color:#514439;background:#f5ecdc;border:1px solid #a79d88;border-radius:22px;padding:7px 12px';shell.append(close);
  const label=document.createElement('p');label.className='carousel-credit';
- label.textContent='Powered by WonderX';label.lang='en';shell.append(label);
+ label.lang='en';label.setAttribute('aria-label','Powered by WonderX');
+ const x=document.createElement('span');x.className='brand-x';x.textContent='𝙓';
+ label.append('powered by 𝙒𝙊𝙉𝘿𝙀𝙍',x);shell.append(label);
  let mounted=null,light=null,cancelled=false,fadeTimer=0,soundHome=null,shown=false;
  const dockSound=()=>{
   soundHome=document.createComment('sound control');audioToggle.before(soundHome);
