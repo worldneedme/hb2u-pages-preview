@@ -134,7 +134,8 @@ function makeHbdSound({living=()=>true}={}){
  const boxPeriod=waltz.length*3*quarter,boxVoices=new Map();
  let boxWanted=false,boxTimer=0,boxOrigin=null,boxPhase=0,boxSlot=0;
  let bookWanted=false,bookTimer=0,bookNext=0,bookSlot=0,paperIndex=0;
- const paperVoices=new Set(),bookVoices=new Set();
+ const paperVoices=new Set(),bookVoices=new Set(),breathVoices=new Set();
+ let breathOutput=null;
  const active=new Set(),rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const gain=()=>off||quiet||document.hidden?0:.64;
  function level(){if(bus&&ac){const t=ac.currentTime;bus.gain.setTargetAtTime(gain(),t,.024);}}
@@ -145,7 +146,7 @@ function makeHbdSound({living=()=>true}={}){
   if(off||!living())return false;
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
   try{if(!ac){ac=new AC();bus=ac.createGain();bus.gain.value=gain();const limiter=ac.createDynamicsCompressor();
-   limiter.threshold.value=-19;limiter.knee.value=12;limiter.ratio.value=4;limiter.attack.value=.005;limiter.release.value=.14;bus.connect(limiter);limiter.connect(ac.destination);ac.addEventListener('statechange',()=>{level();syncBox();syncBookAudio();});}
+   breathOutput=limiter;limiter.threshold.value=-19;limiter.knee.value=12;limiter.ratio.value=4;limiter.attack.value=.005;limiter.release.value=.14;bus.connect(limiter);limiter.connect(ac.destination);ac.addEventListener('statechange',()=>{level();syncBox();syncBookAudio();});}
   // Only an explicit, trusted input invokes unlock; visibility never calls resume.
   if(ac.state==='suspended'||ac.state==='interrupted')void ac.resume().then(()=>{syncBox();syncBookAudio();},()=>{});
   else{syncBox();syncBookAudio();}
@@ -263,6 +264,30 @@ function makeHbdSound({living=()=>true}={}){
   const f=ac.createBiquadFilter();f.type='bandpass';f.Q.value=q;f.frequency.setValueAtTime(hz,time);f.frequency.exponentialRampToValueAtTime(end,time+dur);
   const s=ac.createBufferSource(),a=amp(time,dur,vol,attack);s.buffer=makeNoise();s.loop=true;s.connect(f);f.connect(a);detachSource(s,[f,a],group);s.start(time,rand());s.stop(time+dur+.01);
  }
+ function breathPaper(){
+  // The page sound is a very short, high-passed paper brush. All other
+  // scene sound remains muted while the microphone is listening.
+  if(!ac||ac.state!=='running'||document.hidden||off||!living()||!breathOutput||breathVoices.size>1)return 0;
+  const reportedLatency=Math.max(0,Number(ac.outputLatency)||0);
+  // Unknown or long speaker paths must not force the microphone to
+  // listen to our own feedback. Do not schedule a tick on a long path.
+  if(reportedLatency>.108)return 0;
+  const at=ac.currentTime+.004,span=.038+(paperIndex%3)*.004,peak=[.054,.047,.051][paperIndex++%3];
+  try{
+   const s=ac.createBufferSource(),hp=ac.createBiquadFilter(),paper=ac.createBiquadFilter(),a=ac.createGain();
+   s.buffer=makeNoise();
+   hp.type='highpass';hp.frequency.value=1880;hp.Q.value=.62;
+   paper.type='bandpass';paper.Q.value=1.72;
+   paper.frequency.setValueAtTime(4050,at);paper.frequency.exponentialRampToValueAtTime(2910,at+span);
+   a.gain.setValueAtTime(.0001,at);a.gain.linearRampToValueAtTime(peak,at+.007);
+   a.gain.setValueAtTime(peak*.54,at+.016);a.gain.exponentialRampToValueAtTime(.0001,at+span);
+   s.connect(hp);hp.connect(paper);paper.connect(a);a.connect(breathOutput);
+   detachSource(s,[hp,paper,a],breathVoices);
+   s.start(at,rand());s.stop(at+span+.006);
+   return Math.round(66+reportedLatency*1000);
+  }catch{return 0;}
+ }
+ function stopBreathPaper(){stopVoices(breathVoices);}
  function paperTurn(dir,ms,gesture='turn'){
   if(!bookWanted||!can())return;
   const v=[.93,1.07,1.01,.87,1.12,.97,1.04][paperIndex++%7];
@@ -315,7 +340,7 @@ function makeHbdSound({living=()=>true}={}){
    case 'reveal':N(0,1.13,2220,1390,.143,1.45,.22);N(.08,.8,645,390,.075,.75,.06);break;
   }
  }
- return{unlock,resumeNeeded:()=>ac&&(ac.state==='suspended'||ac.state==='interrupted'),hit,wind,stopWind,stop,startMusicBox,musicBoxBeat,setBookAudio,paperTurn,paperLand,
+ return{unlock,resumeNeeded:()=>ac&&(ac.state==='suspended'||ac.state==='interrupted'),hit,wind,stopWind,stop,startMusicBox,musicBoxBeat,setBookAudio,paperTurn,paperLand,breathPaper,stopBreathPaper,captureContext:()=>ac,
   setMuted(v){off=Boolean(v);if(off)suspendSceneAudio();else{level();syncBox();syncBookAudio();}},
   setQuiet(v){quiet=Boolean(v);if(quiet)suspendSceneAudio();else{level();syncBox();syncBookAudio();}}};
 }
@@ -1111,9 +1136,9 @@ function windMark(stage,t=performance.now()){
  // Local timing only; never keep samples, spectral values, track IDs, or device labels.
  windUI.dataset.windDiagnostics=JSON.stringify(windTimeline);
 }
-let burstStart=null,windNotBefore=0,windSettledAt=-Infinity;
+let burstStart=null,windNotBefore=0,windSettledAt=-Infinity,windEchoUntil=-Infinity;
 let micTicket=0,micStream=null,micContext=null,micRaf=0,micMode='idle',windAuditRaf=0,auditHeld=false,windPauseUntil=0,windLastSample=-Infinity;
-let nativeMicPending=false;
+let nativeMicPending=false,micOwnsContext=false,micGraph=[];
 function micUnavailable(){
  if(!window.isSecureContext)return '請用 HTTPS 開啟，或直接手動翻頁。';
  const policy=document.permissionsPolicy||document.featurePolicy;
@@ -1143,12 +1168,16 @@ function finishMic(msg=''){
  if(micMode!=='idle')windMark('mic-off');
  micTicket++;cancelAnimationFrame(micRaf);micRaf=0;
  micStream?.getTracks().forEach(t=>t.stop());micStream=null;
- micContext?.close().catch(()=>{});micContext=null;micMode='idle';windLastSample=-Infinity;burstStart=null;windNotBefore=0;windSettledAt=-Infinity;
- setWindMessage(msg);syncWind();
+ for(const node of micGraph)try{node.disconnect();}catch{}micGraph=[];
+ if(micOwnsContext)micContext?.close().catch(()=>{});micOwnsContext=false;micContext=null;micMode='idle';windLastSample=-Infinity;burstStart=null;windNotBefore=0;windSettledAt=-Infinity;
+ windEchoUntil=-Infinity;hbdSound.stopBreathPaper();setWindMessage(msg);syncWind();
 }
 function stopWindTest(){auditHeld=false;burstStart=null;windNotBefore=0;cancelAnimationFrame(windAuditRaf);windAuditRaf=0;}
 function stopBookWind(msg=''){stopWindTest();finishMic(msg);}
-function windTurnDuration(ms){return Math.round(305-202*smooth(ms/820));}
+function windTurnDuration(ms){
+ // Ramp quickly once actual air is confirmed, without skipping any sheet.
+ return isCalendar()?Math.round(176-73*smooth(ms/590)):Math.round(305-202*smooth(ms/820));
+}
 function freshBookWind(t){return auditHeld||(micMode==='active'&&t-windLastSample<=94);}
 function windAdvance(t){
  const fresh=freshBookWind(t);
@@ -1161,7 +1190,7 @@ function windAdvance(t){
  if(nowYear===2026)return;
  const duration=windTurnDuration(t-burstStart);
  windNotBefore=t+duration;
- for(let i=1;i<=4;i++)warmPrint(nowYear+i);
+ for(let i=1;i<=(isCalendar()?6:4);i++)warmPrint(nowYear+i);
  void runTurn(1,duration,{burst:burstStart});
 }
 function manualWindPause(){windPauseUntil=performance.now()+300;}
@@ -1179,21 +1208,29 @@ function breathPeriodicity(signal,rate){
  return best;
 }
 function breathFeature(signal,spectrum,rate,fftSize){
- const rms=Math.sqrt(signal.reduce((sum,x)=>sum+x*x,0)/signal.length);
- let bass=0,low=0,mid=0,upper=0,total=0,peak=0,squares=0;
- for(let k=3;k<spectrum.length;k++){
-  const hz=k*rate/fftSize;if(hz>4300)break;
+ let mean=0;for(const x of signal)mean+=x;mean/=signal.length;
+ let sum=0,bass=0,low=0,mid=0,upper=0,total=0,peak=0,squares=0,bassSquares=0;
+ for(const x of signal)sum+=(x-mean)*(x-mean);
+ const rms=Math.sqrt(sum/signal.length);
+ for(let k=2;k<spectrum.length;k++){
+  const hz=k*rate/fftSize;if(hz>4600)break;
   const power=Math.pow(10,spectrum[k]/10);if(!Number.isFinite(power))continue;
   total+=power;squares+=power*power;peak=Math.max(peak,power);
-  if(hz<420)bass+=power;else if(hz<950)low+=power;else if(hz<1800)mid+=power;else upper+=power;
+  if(hz<420){bass+=power;bassSquares+=power*power;}else if(hz<950)low+=power;else if(hz<1800)mid+=power;else upper+=power;
  }
- if(!total||rms<.0035)return {rms,broad:false,soft:false};
- const broad=(low+mid+upper)/total>.105&&peak/total<.5&&bass/total>.035;
- // Filtered capture may remove bass. Require spread in TWO mid bands and upper air,
- // then veto harmonic/voiced signals rather than accepting all high energy.
- const shaped=low/total>=.10&&mid/total>=.085&&upper/total>=.10&&upper/total<=.77&&peak/total<.21&&squares/(total*total)<.065;
- const periodic=(broad||shaped)&&breathPeriodicity(signal,rate)>.63;
- return {rms,broad:broad&&!periodic,soft:shaped&&!periodic};
+ if(!total||rms<.0025)return {rms,broad:false,soft:false,rumble:false};
+ const peakShare=peak/total,spread=total*total/Math.max(squares,1e-20);
+ const bassShare=bass/total,lowShare=low/total,midShare=mid/total,upperShare=upper/total;
+ const broad=spread>=8&&peakShare<.26&&bassShare>.035&&lowShare+midShare+upperShare>.105;
+ // Some phone capture paths strip the bass and part of the lower mids.
+ // Keep a bandwidth check, but count the surviving midrange and air together.
+ const shaped=spread>=12&&peakShare<.20&&lowShare+midShare>=.14&&midShare>=.052&&upperShare>=.10&&upperShare<=.86;
+ // A nearby puff can instead be low-end-heavy. Accept only a spread of
+ // several bass bins, not a single bump, hum, or narrow pitch.
+ const lowSpread=bass*bass/Math.max(bassSquares,1e-20);
+ const rumble=bassShare>=.65&&lowShare+midShare>=.025&&lowSpread>=5.5&&spread>=7&&peakShare<.24;
+ const periodic=(broad||shaped||rumble)&&breathPeriodicity(signal,rate)>.66;
+ return {rms,broad:broad&&!periodic,soft:shaped&&!periodic,rumble:rumble&&!periodic};
 }
 function createBreathGate(start){
  const setupMs=150,setup=[];
@@ -1210,7 +1247,7 @@ function createBreathGate(start){
   if(!ready){
    if(t-start<setupMs){
     setup.push(v.rms);
-    if(v.rms<.006)quiet++;else if(!(v.broad||v.soft))quiet=0;
+    if(v.rms<.006)quiet++;else if(!(v.broad||v.soft||v.rumble))quiet=0;
     // Don't lower thresholds until actual quiet frames preceded the onset.
     if(quiet<2){count=0;return false;}
    }else{
@@ -1219,9 +1256,10 @@ function createBreathGate(start){
     ready=true;
    }
   }
-  const normal=v.broad&&v.rms>Math.max(.010,floor*2.6+.003);
-  const soft=v.soft&&v.rms>Math.max(.0038,floor*2.65+.0013);
-  if(normal||soft){
+  const normal=v.broad&&v.rms>Math.max(.0062,floor*2.35+.0018);
+  const soft=v.soft&&v.rms>Math.max(.0028,floor*1.85+.00056);
+  const rumble=v.rumble&&v.rms>Math.max(.0043,floor*2.35+.0011);
+  if(normal||soft||rumble){
    lowCount=0;count=Math.min(count+1,4);
    if(count>=resumeFrames||t-accepted<=76){accepted=t;resumeFrames=3;return true;}
    return false;
@@ -1237,34 +1275,43 @@ function createBreathGate(start){
   }
   return false;
  }
- return {sample,ready:()=>ready||count>=3};
+ return {sample,ready:()=>ready||count>=3,noisy:()=>floor>.008};
 }
-windButton.addEventListener('click',async()=>{
+windButton.addEventListener('click',async event=>{
  if(micMode==='active'){finishMic();return;}
  if(micMode==='pending'){finishMic('已取消吹氣翻頁，可繼續手動翻頁。');return;}
  if(windUI.hidden||windButton.hidden||windButton.disabled||!bookMode||viewPending||dominoShown)return;
+ if(event.isTrusted)hbdSound.unlock();
  const ticket=++micTicket,AC=window.AudioContext||window.webkitAudioContext;
- let context,stream;
+ let context,stream,owns=false;
  try{
-  windMark('permission');primeWindPrint();
-  context=new AC();micContext=context;micMode='pending';syncWind();setWindMessage('不授權，也可以手動翻頁。');
+  windMark('permission');
+  // Warm a small rolling window while the browser opens the mic, not
+  // on the first strong puff. Repeated zodiac art uses the same cache.
+  for(let i=1;i<=(isCalendar()?5:1);i++)primeWindPrint(nowYear+i);
+  context=hbdSound.captureContext();if(!context){context=new AC();owns=true;}micOwnsContext=owns;micContext=context;micMode='pending';syncWind();setWindMessage('不授權，也可以手動翻頁。');
   void context.resume().catch(()=>{});
   nativeMicPending=true;
   try{
-   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+   try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+   }catch(err){
+    if(!['OverconstrainedError','ConstraintNotSatisfiedError','NotSupportedError'].includes(err?.name)||ticket!==micTicket)throw err;
+    stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+   }
   }finally{
    nativeMicPending=false;
    if(ticket!==micTicket)syncWind();
   }
-  if(ticket!==micTicket||!bookMode||viewPending){stream.getTracks().forEach(x=>x.stop());void context.close().catch(()=>{});return;}
+  if(ticket!==micTicket||!bookMode||viewPending){stream.getTracks().forEach(x=>x.stop());if(owns)void context.close().catch(()=>{});return;}
   micStream=stream;windMark('granted');await micReady(context);
   if(ticket!==micTicket)return;
   const analyser=context.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.16;
   const source=context.createMediaStreamSource(stream),mute=context.createGain();mute.gain.value=0;
-  source.connect(analyser);analyser.connect(mute);mute.connect(context.destination);
+  source.connect(analyser);analyser.connect(mute);mute.connect(context.destination);micGraph=[source,analyser,mute];
   const signal=new Float32Array(analyser.fftSize),spectrum=new Float32Array(analyser.frequencyBinCount);
   const gate=createBreathGate(performance.now());
-  let lastSample=-Infinity,wasBlowing=false,wasReady=false;
+  let lastSample=-Infinity,wasBlowing=false,wasReady=false,heardSignalAt=-Infinity;
   micMode='active';windMark('analyser');syncWind();setWindMessage('正在聽取環境聲…');
   stream.getAudioTracks().forEach(track=>track.addEventListener('ended',()=>{if(ticket===micTicket)finishMic('麥克風已中斷，仍可手動翻頁。');}));
   function listen(t){
@@ -1272,10 +1319,14 @@ windButton.addEventListener('click',async()=>{
    if(t-lastSample>=24){
     lastSample=t;analyser.getFloatTimeDomainData(signal);analyser.getFloatFrequencyData(spectrum);
     const v=breathFeature(signal,spectrum,context.sampleRate,analyser.fftSize);
-    if(gate.sample(v,t))windLastSample=t;
+    if(t>=windEchoUntil){
+     if(v.rms>=.0028)heardSignalAt=t;
+     if(gate.sample(v,t))windLastSample=t;
+    }
     const active=t-windLastSample<=94,ready=gate.ready();
-    if(ready&&!wasReady){wasReady=true;windMark('ready',t);setWindMessage('輕輕吹氣，就能連續翻頁。');}
-    if(active!==wasBlowing){wasBlowing=active;windMark(active?'air':'released',t);setWindMessage(active?'有風 · 紙頁收到':'停下就落頁，再吹就繼續。');}
+    if(ready&&!wasReady){wasReady=true;windMark('ready',t);}
+    if(active!==wasBlowing){wasBlowing=active;windMark(active?'air':'released',t);}
+    if(ready)setWindMessage(active?'收到吹氣 · 翻頁中':gate.noisy()?'先停一下，再靠近手機吹氣':t-heardSignalAt<640?'有聲音 · 請對準底部吹氣':'麥克風已開 · 靠近手機底部吹氣');
    }
    windAdvance(t);if(ticket===micTicket)micRaf=requestAnimationFrame(listen);
   }
@@ -1806,10 +1857,13 @@ async function runTurn(delta,pageDuration=turnMs,windOrigin=null,holdOrigin=null
  if(holdOrigin&&(holdOrigin!==pageHold||!canPressPage())){finishTurn(old,token);return;}
  // A cold decode may finish after the person stopped blowing. No new leaf should lift then.
  if(windOrigin&&(windOrigin.burst!==burstStart||!freshBookWind(performance.now()))){windMark('expired-before-paint');finishTurn(old,token);return;}
- if(windOrigin){windMark('turn-launch');if(!auditHeld)primeWindPrint(target+1);}
- if(isCalendar()) pageDuration=windOrigin?Math.max(pageDuration,188):570;
+ if(windOrigin){windMark('turn-launch');if(!auditHeld){primeWindPrint(target+1);if(isCalendar())primeWindPrint(target+2);}}
+ if(isCalendar())pageDuration=windOrigin?Math.max(pageDuration,103):570;
  if(delta>0)settleCalendarCue();
- hbdSound.paperTurn(delta,reduced?125:pageDuration);
+ if(windOrigin&&micMode==='active'){
+  const echoGuard=hbdSound.breathPaper();
+  if(echoGuard){windEchoUntil=performance.now()+echoGuard;windMark('paper-cue');}
+ }else hbdSound.paperTurn(delta,reduced?125:pageDuration);
  if(!reduced){
   if(isCalendar()){
    const paint=prepareCalendar(delta,old,target);if(windOrigin&&!auditHeld)stageNextCalendarFaces(target,token);await animateCalendar(paint,0,1,pageDuration,token,windOrigin?performance.now():null);
