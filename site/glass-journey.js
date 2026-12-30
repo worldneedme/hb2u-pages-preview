@@ -232,6 +232,17 @@ function makeHbdSound({living=()=>true}={}){
   if(!(trusted||navigator.userActivation?.isActive===true)){restorePlayback();return;}
   completeCalendarCapture();return unlock();
  }
+ function awaitEndingOutput(safeDelay=250){
+  if(off||can()||!ac)return null;
+  const current=ac;
+  return new Promise(resolve=>{
+   let timer;
+   const finish=()=>{current.removeEventListener('statechange',check);clearTimeout(timer);resolve();};
+   const check=()=>{if(current!==ac||off||can())finish();};
+   current.addEventListener('statechange',check);
+   timer=setTimeout(finish,safeDelay);check();
+  });
+ }
  function musicBoxBeat(){
   if(!boxWanted||boxOrigin===null||!can())return null;
   const now=ac.currentTime,stamp=ac.getOutputTimestamp?.()?.contextTime;
@@ -382,7 +393,7 @@ function makeHbdSound({living=()=>true}={}){
    case 'reveal':N(0,1.13,2220,1390,.143,1.45,.22);N(.08,.8,645,390,.075,.75,.06);break;
   }
  }
- return{unlock,resumeNeeded:()=>ac&&(ac.state==='suspended'||ac.state==='interrupted'),hit,wind,stopWind,stop,startMusicBox,musicBoxBeat,setBookAudio,paperTurn,paperLand,breathPaper,stopBreathPaper,restorePlayback,noteCaptureRelease,completeCalendarCapture,prepareEndingOutput,captureContext:()=>ac,
+ return{unlock,resumeNeeded:()=>ac&&(ac.state==='suspended'||ac.state==='interrupted'),hit,wind,stopWind,stop,startMusicBox,musicBoxBeat,setBookAudio,paperTurn,paperLand,breathPaper,stopBreathPaper,restorePlayback,noteCaptureRelease,completeCalendarCapture,prepareEndingOutput,awaitEndingOutput,captureContext:()=>ac,
   setMuted(v){off=Boolean(v);if(off)suspendSceneAudio();else{level();syncBox();syncBookAudio();}},
   setQuiet(v){quiet=Boolean(v);if(quiet)suspendSceneAudio();else{level();syncBox();syncBookAudio();}}};
 }
@@ -1265,6 +1276,19 @@ phoneQuery.addEventListener('change',()=>endPageHold());
 const windUI=document.createElement('div');windUI.className='book-wind';windUI.lang='zh-Hant';windUI.hidden=true;
 windUI.innerHTML='<button type="button" aria-pressed="false">開啟吹氣翻頁</button><span class="book-wind-status" role="status" aria-live="polite"></span><button type="button" class="book-wind-test" hidden>按住模擬吹氣</button>';room.append(windUI);
 const windButton=windUI.querySelector('button'),windMessage=windUI.querySelector('.book-wind-status'),testWind=windUI.querySelector('.book-wind-test');
+const releaseNotice=document.createElement('p');releaseNotice.className='book-release-note';releaseNotice.hidden=true;
+releaseNotice.setAttribute('role','status');releaseNotice.setAttribute('aria-live','polite');room.append(releaseNotice);
+let releaseNoticeTimer=0;
+function hideReleaseNotice(){clearTimeout(releaseNoticeTimer);releaseNotice.hidden=true;releaseNotice.textContent='';}
+function showReleaseNotice(){
+ hideReleaseNotice();releaseNotice.hidden=false;releaseNotice.textContent='麥克風已關閉';
+ releaseNoticeTimer=setTimeout(hideReleaseNotice,2500);
+}
+bookMotionStyle.textContent+=`
+.book-release-note{position:absolute;z-index:5;left:0;right:0;top:min(calc(var(--cal-tools-y, 85%) + 43px),calc(100% - max(15px, env(safe-area-inset-bottom) + 13px)));margin:0;text-align:center;
+ font:500 10px/1.3 system-ui,sans-serif;color:#e0d5bf;pointer-events:none}
+.book-release-note[hidden],.room:not([data-book=true]) .book-release-note,.room[data-domino-active] .book-release-note{display:none}
+`;
 const windQuery=enter;
 testWind.hidden=windQuery.get('wind-test')!=='1';
 const windDiagnostic=windQuery.get('wind-diagnostics')==='1',windTimeline=[];
@@ -1281,6 +1305,19 @@ function windMark(stage,t=performance.now()){
 let burstStart=null,windNotBefore=0,windSettledAt=-Infinity,windEchoUntil=-Infinity;
 let micTicket=0,micStream=null,micContext=null,micRaf=0,micMode='idle',windAuditRaf=0,auditHeld=false,windPauseUntil=0,windLastSample=-Infinity;
 let nativeMicPending=false,micOwnsContext=false,micGraph=[],captureSessionRestore=null;
+const calendarInputTracks=new Set();
+function releaseInputStream(stream){
+ for(const track of stream?.getTracks()??[]){
+  if(track.readyState!=='ended')track.stop();
+  calendarInputTracks.delete(track);
+ }
+}
+function releaseAllCalendarInputs(){
+ for(const track of calendarInputTracks){
+  if(track.readyState!=='ended')track.stop();
+ }
+ calendarInputTracks.clear();
+}
 let windPages=0,windPuffAt=-Infinity,windTailAt=-Infinity,windQuietSince=null,windPuffReady=true;
 function resetPuff(){windPages=0;windPuffAt=-Infinity;windTailAt=-Infinity;windQuietSince=null;windPuffReady=true;}
 function markAir(t){
@@ -1329,10 +1366,12 @@ function syncWind(){
  windButton.setAttribute('aria-pressed',String(micMode==='active'));
 }
 function finishMic(msg=''){
- const hadMic=micMode!=='idle';
+ const hadMic=micMode!=='idle'||calendarInputTracks.size>0;
+ const hadLiveInput=micMode==='active'||calendarInputTracks.size>0;
  const retiredTicket=++micTicket;cancelAnimationFrame(micRaf);micRaf=0;
+ releaseAllCalendarInputs();micStream=null;
  for(const node of micGraph)try{node.disconnect();}catch{}micGraph=[];
- micStream?.getTracks().forEach(t=>t.stop());micStream=null;
+ if(hadLiveInput&&nowYear===2026&&bookMode&&!dominoShown)showReleaseNotice();
  if(hadMic)windMark('mic-released');
  if(micOwnsContext)micContext?.close().catch(()=>{});micOwnsContext=false;micContext=null;micMode='idle';windLastSample=-Infinity;burstStart=null;windNotBefore=0;windSettledAt=-Infinity;
  resetPuff();restoreCaptureSession();windEchoUntil=-Infinity;hbdSound.stopBreathPaper();setWindMessage(msg);syncWind();
@@ -1492,7 +1531,10 @@ windButton.addEventListener('click',async event=>{
    nativeMicPending=false;
    if(ticket!==micTicket)syncWind();
   }
-  if(ticket!==micTicket||!bookMode||viewPending){stream.getTracks().forEach(x=>x.stop());if(owns)void context.close().catch(()=>{});return;}
+  if(ticket!==micTicket||!bookMode||viewPending||dominoShown||nowYear===2026){
+   releaseInputStream(stream);if(owns)void context.close().catch(()=>{});return;
+  }
+  for(const track of stream.getTracks())calendarInputTracks.add(track);
   micStream=stream;windMark('granted');
   const analyser=context.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.16;
   const source=context.createMediaStreamSource(stream),mute=context.createGain();mute.gain.value=0;
@@ -1540,7 +1582,7 @@ windButton.addEventListener('click',async event=>{
   }
   micRaf=requestAnimationFrame(listen);
  }catch(err){
-  stream?.getTracks().forEach(x=>x.stop());if(ticket===micTicket)finishMic(err?.name==='NotAllowedError'?'未開啟麥克風，仍可手動翻頁。':'無法使用麥克風，仍可手動翻頁。');
+  releaseInputStream(stream);if(ticket===micTicket)finishMic(err?.name==='NotAllowedError'?'未開啟麥克風，仍可手動翻頁。':'無法使用麥克風，仍可手動翻頁。');
  }
 });
 testWind.addEventListener('pointerdown',e=>{
@@ -1557,7 +1599,7 @@ function launchDomino(fromDrag=null,trusted=false){
  if(dominoShown||!bookMode||nowYear!==2026)return;
  const box=postcard.getBoundingClientRect(),progress=fromDrag?.progress??0;
  const phone=isCalendar();
- dominoShown=true;hbdSound.setBookAudio(false);stopBookWind();hbdSound.prepareEndingOutput(trusted);resetLeaf();turning=false;queuedTurns=[];
+ dominoShown=true;hideReleaseNotice();hbdSound.setBookAudio(false);stopBookWind();hbdSound.prepareEndingOutput(trusted);resetLeaf();turning=false;queuedTurns=[];
  if(fromDrag?.coda)podium.commit();
  else podium.open({source:postcard,box,progress,phone,split:!phone&&!narrowBook.matches});
  postcard.inert=true;turnNav.inert=true;windUI.inert=true;
@@ -3067,7 +3109,23 @@ function drawPushArrow(quad){
 }
 function showPhase(p){phase=p;pushSurface.hidden=p!=='ready';layer.dataset.phase=p;layer.dataset.view=view;reset.hidden=p!=='ready'&&(p!=='done'||view==='mobile');action.hidden=p!=='ready';action.disabled=p!=='ready';setCueContent(action,'向右推第一塊','push');hint.hidden=p==='cascade'||p==='done';hint.classList.toggle('sr-only',p==='ready');
 hint.textContent={page:view==='mobile'?upSwipeCopy.domino:'把右頁向左翻',turn:'保留原來的紙邊',ready:'沿箭頭向右推，也可輕點第一塊',cascade:'',done:''}[p]}
-function go(event){if(phase==='page'||phase==='scrub'){commit()}else if(phase==='ready'){hbdSound.prepareEndingOutput(event?.isTrusted===true);launch=drag*.30;drag=0;start=performance.now();impactClock.start(start);showPhase('cascade')}request()}
+let pendingCascade=null;
+function go(event){
+ if(phase==='page'||phase==='scrub'){commit();request();return;}
+ if(phase!=='ready'||pendingCascade)return;
+ hbdSound.prepareEndingOutput(event?.isTrusted===true);
+ const run=()=>{launch=drag*.30;drag=0;start=performance.now();impactClock.start(start);showPhase('cascade');request();};
+ const settling=hbdSound.awaitEndingOutput();
+ if(!settling){run();return;}
+ const gate=pendingCascade={};action.setAttribute('aria-busy','true');
+ // A resumed iPhone speaker can lag the gesture. Don't spend the first
+ // collisions while the output route is still waking up.
+ void settling.then(()=>{
+  if(pendingCascade!==gate)return;
+  pendingCascade=null;action.removeAttribute('aria-busy');
+  if(phase==='ready'&&!layer.hidden&&!document.hidden)run();
+ });
+}
 function replay(){hbdSound.stop();impactClock.suspend();launch=0;drag=0;gesture=null;hit=null;showPhase('page');request()}
 const text=(s,x,y,size,color='#5e4839',font='Georgia',align='center')=>{g.fillStyle=color;g.font=size+'px '+font;g.textAlign=align;g.textBaseline='middle';g.fillText(s,x,y)};
 function print(q,kind,i){if(kind!=='front')return;const x=sub(q[1],q[0]),y=sub(q[3],q[0]),sz=Math.hypot(...x);g.save();path(q);g.clip();g.transform(x[0]/300,x[1]/300,y[0]/470,y[1]/470,q[0][0],q[0][1]);if(i===0){
@@ -3509,6 +3567,7 @@ function openCarousel(motionDriven){
 }
 action.addEventListener('click',go);reset.addEventListener('click',()=>{hide();onExit();});new ResizeObserver(layout).observe(canvas);
  function hide(){
+  pendingCascade=null;action.removeAttribute('aria-busy');
   closeCarousel?.();stopFinishSensor();clearCarouselWarm();
   impactClock.suspend();if(frame)cancelAnimationFrame(frame);frame=0;
   layer.hidden=true;layer.setAttribute('aria-hidden','true');layer.removeAttribute('data-mobile-leaf');
