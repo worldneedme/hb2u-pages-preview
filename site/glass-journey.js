@@ -753,7 +753,7 @@ turnCue.id='letter-rotate-label';room.append(turnCue);
 const gestureArrowPath='M-11 5C-9-6-2-8 10-2M4-7 10-2 3 1';
 const sharedGestureArrow=new Path2D(gestureArrowPath);
 const gestureArrow=(angle,cls='')=>'<svg class="'+cls+'" viewBox="-13 -13 26 26" aria-hidden="true" focusable="false"><path d="'+gestureArrowPath+'" transform="rotate('+angle+')" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const upSwipeCopy=Object.freeze({open:'上滑開啟年歲冊',page:'上滑翻頁',domino:'上滑查看骨牌',carousel:'上滑或輕點'});
+const upSwipeCopy=Object.freeze({open:'上滑開啟年歲冊',page:'上滑翻頁',domino:'上滑查看骨牌'});
 const upSwipeGlyph=()=>gestureArrow(-90,'up-swipe-glyph hbd-cue-icon').replace('stroke-width="1.45"','stroke-width="1.22"');
 const upSwipeContent=text=>upSwipeGlyph()+'<span data-swipe-caption>'+text+'</span>';
 function paintLetterLabel(text=letterLabel()){
@@ -926,10 +926,6 @@ sceneCuePalette.textContent=`
 }
 .room .domino-finale button:is(#action,#reset,.end-lane:not([data-up-swipe])):active::after,
 .room button.hbd-carousel-replay:active::after{background:var(--tap-paper-press)}
-.domino-finale .board-swipe-cue{position:absolute;left:50%;bottom:max(68px,calc(env(safe-area-inset-bottom) + 60px));translate:-50% 0;
- z-index:2;display:inline-flex;gap:4px;align-items:center;margin:0;
- color:var(--guide-on-paper);font:500 12px/1.2 system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap;pointer-events:none}
-.domino-finale .board-swipe-cue[hidden]{display:none!important}
 `;
 document.head.append(sceneCuePalette);
 const giltType=document.createElement('style');
@@ -2973,7 +2969,7 @@ function draw(now){
    const nearQuad=mosaic.first(w,h,shownAngle,phase==='cascade'?elapsedMs:0);
    if(phase==='ready'){positionHit();drawPushArrow(nearQuad);}
    if(phase==='ready'||(phase==='cascade'&&!fast&&shownAngle<.25))placeInk(nearQuad.map((_,i,a)=>a[(i+1)%4]));
-   if(phase==='done'){layer.setAttribute('aria-label',greetingLabel);if(view==='desktop')positionDesktopLift();else positionMobileBoard();}
+   if(phase==='done'){layer.setAttribute('aria-label',greetingLabel);if(view==='desktop')positionDesktopLift();}
    if(phase==='cascade')request();
    return;
  }
@@ -3038,7 +3034,6 @@ bookMotionStyle.textContent+=`
 .domino-finale footer .end-lane:focus-visible{outline:2px solid #526254;outline-offset:2px}
 .domino-finale footer .end-lane:is([data-motion-state=hold],:active)::before{background:#e6ebdba8;border-color:#657967}
 .domino-finale footer .end-lane[aria-busy=true]{cursor:progress}
-.domino-finale .end-mobile-board{position:absolute;z-index:1;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 .domino-finale .end-drag{position:absolute;z-index:1;margin:0;padding:0;border:0;border-radius:0;background:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:#526956}
 .domino-finale .end-drag:active{cursor:grabbing}
 .domino-finale .end-drag:focus-visible{outline:1px solid #476654;outline-offset:3px}
@@ -3056,36 +3051,12 @@ bookMotionStyle.textContent+=`
 
 `;
 const finishSensor=document.createElement('button');finishSensor.type='button';finishSensor.className='end-lane';finishSensor.setAttribute('data-hbd-cue','');finishSensor.dataset.carouselSensor='';finishSensor.hidden=true;reset.before(finishSensor);
-const boardSwipeCue=document.createElement('p');boardSwipeCue.className='board-swipe-cue';boardSwipeCue.lang='zh-Hant';boardSwipeCue.hidden=true;
- boardSwipeCue.innerHTML=upSwipeContent('上滑看木馬');layer.insertBefore(boardSwipeCue,layer.querySelector('footer'));
-const mobileBoard=document.createElement('div');mobileBoard.className='end-mobile-board';mobileBoard.dataset.carouselSwipe='';mobileBoard.setAttribute('aria-hidden','true');mobileBoard.hidden=true;layer.insertBefore(mobileBoard,layer.querySelector('footer'));
-const laneText={off:'開啟感應',permission:'等待授權',waiting:'抬起手機',tracking:'抬起手機',hold:'抬起手機','no-data':'上滑或輕點',denied:'上滑或輕點',unavailable:'上滑或輕點',loading:'準備木馬',retry:'再試一次'};
+const laneText={off:'開啟動作感應',permission:'等待授權',waiting:'微抬手機',tracking:'微抬手機',hold:'微抬手機','no-data':'直接看八音盒',denied:'直接看八音盒',unavailable:'直接看八音盒',loading:'準備八音盒',retry:'再試一次'};
 function finishLabel(value){finishSensor.setAttribute('aria-label',value);}
-function positionMobileBoard(){
- const box=mosaic.bounds(w,h,dpr);
- Object.assign(mobileBoard.style,{left:box.x+'px',top:box.y+'px',width:box.w+'px',height:box.h+'px'});
-}
-let mobileGrip=null;
-function clearMobileGrip(){
- const id=mobileGrip?.id;mobileGrip=null;
- if(id!=null&&mobileBoard.hasPointerCapture(id))mobileBoard.releasePointerCapture(id);
-}
 function manualMobile(){
  if(!isLandedMobile()||closeCarousel)return;
  stopFinishSensor();openCarousel(false);
 }
-mobileBoard.addEventListener('pointerdown',e=>{
- if(!isLandedMobile()||closeCarousel||mobileGrip||!e.isPrimary||e.button!==0)return;
- mobileGrip={id:e.pointerId,x:e.clientX,y:e.clientY};
- try{mobileBoard.setPointerCapture(e.pointerId);}catch{}
-});
-mobileBoard.addEventListener('pointerup',e=>{
- if(mobileGrip?.id!==e.pointerId)return;
- const dy=mobileGrip.y-e.clientY,dx=Math.abs(e.clientX-mobileGrip.x);clearMobileGrip();
- if(dy>=36&&dy>=dx*1.2)manualMobile();
-});
-for(const ev of ['pointercancel','lostpointercapture'])mobileBoard.addEventListener(ev,e=>{if(mobileGrip?.id===e.pointerId)clearMobileGrip();});
-finishSensor.addEventListener('keydown',e=>{if(e.isTrusted&&e.key==='ArrowUp'&&!e.repeat&&isLandedMobile()&&!finishSensor.disabled){e.preventDefault();manualMobile();}});
 // Desktop uses the plaque itself as a mouse drag grip; the SVG is only a cue.
 const desktopLift=document.createElement('button');desktopLift.type='button';desktopLift.className='end-drag';
 desktopLift.dataset.carouselDesktopDrag='';desktopLift.hidden=true;
@@ -3152,26 +3123,19 @@ function clearFinishTimers(){clearTimeout(motionWait);clearTimeout(permissionWai
 function finishVisual(q=0,state='off'){
  finishSensor.dataset.motionState=state;
  const copy=laneText[state]??laneText.off;
- const swipe=copy===upSwipeCopy.carousel;
- if(finishSensor.textContent!==copy||finishSensor.hasAttribute('data-up-swipe')!==swipe){
-  if(swipe){delete finishSensor.dataset.gestureGlyph;finishSensor.innerHTML=upSwipeContent(copy);}else setCueContent(finishSensor,copy,'tilt');
-  finishSensor.toggleAttribute('data-up-swipe',swipe);
- }
- boardSwipeCue.hidden=!isLandedMobile()||swipe||['loading','hold','permission'].includes(state);
+ setCueContent(finishSensor,copy,['no-data','denied','unavailable','retry','loading'].includes(state)?'':'tilt');
 }
-finishLabel('開啟感應');finishVisual();
+finishLabel('開啟動作感應');finishVisual();
 function stopFinishSensor(){
  ++finishTicket;window.removeEventListener('deviceorientation',senseFinish);
  clearFinishTimers();finishMode='';finishAngle=finishReference=finishLast=null;
  finishRaw=finishTilt=finishCarry=finishPolarity=0;finishNear=finishSeen=false;finishLimit=9;
- finishSensor.disabled=false;finishLabel('開啟感應');finishVisual();
+ finishSensor.disabled=false;finishLabel('開啟動作感應');finishVisual();
 }
 function syncFinishSensor(){
- syncEndBack();syncDesktopLift();const show=isLandedMobile();finishSensor.hidden=mobileBoard.hidden=!show;
- const state=finishSensor.dataset.motionState;
- boardSwipeCue.hidden=!show||finishSensor.hasAttribute('data-up-swipe')||['loading','hold','permission'].includes(state);
- if(!show){clearMobileGrip();if(finishMode)stopFinishSensor();return;}
- if(!closeCarousel&&!canFinishSensor()){finishSensor.disabled=false;finishLabel('上滑或輕點，直接看木馬');finishVisual(0,'unavailable');}
+ syncEndBack();syncDesktopLift();const show=isLandedMobile();finishSensor.hidden=!show;
+ if(!show){if(finishMode)stopFinishSensor();return;}
+ if(!closeCarousel&&!canFinishSensor()){finishSensor.disabled=false;finishLabel('直接看八音盒');finishVisual(0,'unavailable');}
 }
 new MutationObserver(syncFinishSensor).observe(layer,{attributes:true,attributeFilter:['data-phase','hidden']});
 // Project the world-up vector into the screen's near/far direction. Unlike a
@@ -3190,8 +3154,8 @@ function waitForFinishData(){
  clearTimeout(motionWait);
  motionWait=setTimeout(()=>{
   if(finishMode!=='active'||finishSeen||closeCarousel||document.hidden)return;
-  stopFinishSensor();finishLabel('未收到方向資料，上滑或輕點看木馬');finishVisual(0,'no-data');
-  hint.textContent='未收到方向資料，可在方牌上滑或輕點這一列。';
+  stopFinishSensor();finishLabel('未收到方向資料，輕觸直接看八音盒');finishVisual(0,'no-data');
+  hint.textContent='未收到方向資料，可輕觸直接看八音盒。';
  },2500);
 }
 function senseFinish(e){
@@ -3208,7 +3172,7 @@ function senseFinish(e){
   if(!closeCarousel){
    finishNear=Math.abs(deg)>60&&Math.abs(deg)<115;finishLimit=finishNear?6:9;
    hint.textContent='已感應。讓手機上緣稍微仰起，不用整台往上移。';
-   finishLabel('抬起手機，也可上滑或輕點看木馬');finishVisual(0,'tracking');
+   finishLabel('微抬手機，也可輕觸直接看八音盒');finishVisual(0,'tracking');
   }else deliverTilt?.(pitchFromTilt());
   return;
  }
@@ -3241,21 +3205,21 @@ finishSensor.addEventListener('click',e=>{
  const now=performance.now();if(now-lastSensorTap<280)return;lastSensorTap=now;
  if(!canFinishSensor()||finishMode||['no-data','denied','unavailable','retry'].includes(finishSensor.dataset.motionState)){manualMobile();return;}
  const ticket=++finishTicket,D=window.DeviceOrientationEvent;
- finishMode='pending';finishLabel('等待授權，也可上滑或輕點看木馬');finishVisual(0,'permission');
+ finishMode='pending';finishLabel('等待動作感應授權');finishVisual(0,'permission');
  hint.textContent='正在等待瀏覽器確認方向感應。';
- permissionWait=setTimeout(()=>{if(ticket!==finishTicket||finishMode!=='pending')return;stopFinishSensor();finishLabel('感應未回覆，上滑或輕點看木馬');finishVisual(0,'no-data');hint.textContent='瀏覽器未回覆方向感應，仍可直接看木馬。';},6500);
+ permissionWait=setTimeout(()=>{if(ticket!==finishTicket||finishMode!=='pending')return;stopFinishSensor();finishLabel('感應未回覆，輕觸直接看八音盒');finishVisual(0,'no-data');hint.textContent='瀏覽器未回覆方向感應，仍可直接看木馬。';},6500);
  let permission;
  // Request from the user-activated click and only after the mosaic lands.
  try{permission=typeof D?.requestPermission==='function'?D.requestPermission():'granted';}catch{permission='denied';}
  const refused=()=>{
   if(ticket!==finishTicket)return;
-  stopFinishSensor();finishLabel('未開啟感應，上滑或輕點看木馬');finishVisual(0,'denied');hint.textContent='未開啟方向感應，仍可直接看木馬。';
+  stopFinishSensor();finishLabel('未開啟動作感應，輕觸直接看八音盒');finishVisual(0,'denied');hint.textContent='未開啟方向感應，仍可直接看木馬。';
  };
  Promise.resolve(permission).then(result=>{
   if(ticket!==finishTicket||closeCarousel||!canFinishSensor())return;
   clearTimeout(permissionWait);permissionWait=0;
   if(result!=='granted'){refused();return;}
-  finishMode='active';finishSeen=false;finishLabel('抬起手機，也可上滑或輕點看木馬');finishVisual(0,'waiting');
+  finishMode='active';finishSeen=false;finishLabel('微抬手機，也可輕觸直接看八音盒');finishVisual(0,'waiting');
   hint.textContent='感應已允許，正在等手機回傳方向。';
   window.addEventListener('deviceorientation',senseFinish,{passive:true});
   waitForFinishData();
@@ -3321,7 +3285,7 @@ function openCarousel(motionDriven){
   cancelled=true;clearTimeout(deadline);mounted?.dispose();stopFinishSensor();undockSound();
   if(!failed||mounted)hbdSound.stop();clearCarouselWarm();shell.remove();layer.inert=false;closeCarousel=deliverTilt=null;
   finishSensor.removeAttribute('aria-busy');desktopLift.removeAttribute('aria-busy');
-  if(failed&&view==='mobile'){finishLabel('再試一次，上滑或輕點看木馬');finishVisual(0,'retry');}
+  if(failed&&view==='mobile'){finishLabel('再試一次，輕觸看八音盒');finishVisual(0,'retry');}
  };
  closeCarousel=cleanup;host.append(shell);
  deadline=setTimeout(()=>cleanup(true),5600);
