@@ -805,9 +805,20 @@ gestureCueStyle.textContent=`
 .room .hold .hbd-cue-icon{display:none}
 @media (hover:none), (pointer:coarse){
  .room[data-journey=seal] .hold{
-  display:inline-flex;align-items:center;justify-content:center;gap:4px;height:44px;min-height:44px;padding:0 10px;
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;height:44px;min-height:44px;min-width:110px;padding:0 10px;
   color:#f5e8ce;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none;-webkit-backdrop-filter:none;
-  font:500 12px/1.2 system-ui,sans-serif;letter-spacing:.045em;text-shadow:0 1px 4px #080a13;
+  isolation:isolate;font:500 12px/1.2 system-ui,sans-serif;letter-spacing:.045em;text-shadow:0 1px 4px #080a13;
+ }
+ /* Keep the drawn glass at 30px; the full 44px hitbox still takes the hold. */
+ .room[data-journey=seal] .hold::before{content:"";position:absolute;inset:7px 0;z-index:-1;pointer-events:none;border-radius:999px;
+  border:1px solid #d8e0ef73;
+  background:linear-gradient(166deg,#e2edf435 0%,#9eabc51c 48%,#7387aa25 100%);
+  box-shadow:inset 0 1px #e7f1fd36,0 3px 14px #02040958;
+  backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+ }
+ .room[data-journey=seal][data-state=holding] .hold::before{
+  border-color:#e4ecffa6;background:linear-gradient(166deg,#dbe7fd4d,#8fadd735 54%,#8a9fc63b);
+  box-shadow:inset 0 1px #eef6ff48,0 3px 14px #02040958;
  }
  .room[data-journey=seal] .hold::after{display:none}
  .room[data-journey=seal] .hold .hbd-cue-icon{display:block}
