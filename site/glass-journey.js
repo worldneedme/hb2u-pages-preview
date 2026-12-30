@@ -942,17 +942,15 @@ sceneCuePalette.textContent=`
 .room[data-calendar][data-book=true]:not([data-domino-active]) .year-nav{
  top:min(calc(var(--cal-c) + var(--cal-h)/2 + 11px),calc(var(--cal-tools-y) - 44px));
 }
-.room[data-calendar][data-book=true]:not([data-domino-active]) .postcard-turn:not([data-up-swipe]){
- top:var(--cal-tools-y);left:calc(50% - 17px);translate:-100% 0;width:86px;min-width:86px!important;
-}
+.room[data-calendar][data-book=true] .postcard-turn{display:none!important}
 .room[data-calendar][data-book=true]:not([data-domino-active]) .book-wind{
- top:var(--cal-tools-y);bottom:auto;left:calc(50% - 7px);translate:none;justify-items:start;text-align:left;
+ top:var(--cal-tools-y);bottom:auto;left:50%;right:auto;translate:-50% 0;justify-items:center;text-align:center;
 }
 .room[data-calendar][data-book=true]:not([data-domino-active]) .book-wind button:not(.book-wind-test){
  width:110px;min-width:110px!important;
 }
 .room[data-calendar][data-book=true] .book-wind .book-wind-status{
- max-width:min(127px,calc(50vw - 16px));font-size:10px;line-height:1.3;color:#e0d5bf;white-space:normal;
+ max-width:min(212px,calc(100vw - 32px));font-size:10px;line-height:1.3;color:#e0d5bf;white-space:normal;
 }
 .room[data-calendar][data-journey=closed-letter] .envelope-tap-cue[data-hbd-cue],
 .room[data-calendar][data-book=true]:not([data-domino-active]) .postcard-turn:not([data-up-swipe]),
@@ -1361,7 +1359,7 @@ function syncWind(){
  windButton.disabled=dominoShown||(micMode==='idle'&&nativeMicPending);
  testWind.disabled=dominoShown;
  windButton.dataset.micMode=micMode;
- windButton.textContent=micMode==='pending'?'取消等待':micMode==='active'?'關閉麥克風':'開啟吹氣翻頁';
+ windButton.textContent=micMode==='pending'?'取消等待':micMode==='active'?'關閉麥克風':isCalendar()?'開啟麥克風':'開啟吹氣翻頁';
  if(!windUI.hidden&&unavailable)setWindMessage(unavailable);
  windButton.setAttribute('aria-pressed',String(micMode==='active'));
 }

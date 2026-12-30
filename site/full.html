@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>GPT-HBD</title><meta name="hbd-preview-revision" content="5da946fbe1">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>GPT-HBD</title><meta name="hbd-preview-revision" content="cff652a9d3">
 <!--
 Adapted from "Black Mirror (CSS) title animation" by robjoeol (Rob O'Leary),
 https://codepen.io/robjoeol/pen/OPRYqMJ — MIT (CodePen public Pens).
@@ -436,6 +436,10 @@ body{margin:0;background:var(--bg);color:#f5f1ec;font:14px system-ui,sans-serif}
 .hbd-signature-boot .calendar-inlay-vector{display:block;width:auto;height:clamp(22px,8.8cqw,33px);overflow:visible}
 .hbd-signature-boot .hbd-signature-readable{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(forced-colors:active){.hbd-signature-boot path{fill:CanvasText;stroke:CanvasText}}
+</style><style>
+/* Keep the phone footer correct while a previous runtime is still cached. */
+html body main.room[data-calendar][data-book=true] .postcard-turn{display:none!important}
+html body main.room[data-calendar][data-book=true] .book-wind{left:50%;right:auto;translate:-50% 0;justify-items:center;text-align:center}
 </style></head>
 <body><main class="room" data-state="whole">
 <div class="mirror" aria-hidden="true"><svg class="pen-mirror" viewBox="0 140 800 520" aria-hidden="true">
@@ -649,4 +653,4 @@ document.querySelector('.replay').addEventListener('click',()=>{room.dataset.sta
  }).observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title']});
  root.querySelectorAll(select).forEach(clean);
 })();
-</script><script type="module" src="./glass-journey.js?v=5da946fbe1"></script></body></html>
+</script><script type="module" src="./glass-journey.js?v=cff652a9d3"></script></body></html>
