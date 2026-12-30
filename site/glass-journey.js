@@ -10,6 +10,11 @@ const settingsRoute=previewQuery.get('settings')==='1';
 const giftExpected=previewQuery.get('gift')==='1';
 const profileStorageKey='hb2u.preview.profile.v1';
 const sharedGift=parseGiftFragment(location.hash);
+// An explicitly opened recipient link may restore its name on the same
+// browser's bare preview URL. A missing/bad marked link still fails closed.
+if(giftExpected&&!settingsRoute&&sharedGift.kind==='valid'){
+ try{localStorage.setItem(profileStorageKey,location.hash);}catch{}
+}
 const localGift=(()=>{
  try{return parseGiftFragment(localStorage.getItem(profileStorageKey)||'');}
  catch{return {kind:'none'};}
@@ -363,9 +368,8 @@ let stage='seal',bridgeLanding=null,bridgeStart=0,charge=0,armed=false,releasing
 const enter=new URLSearchParams(giftProfile?'':location.search), carry=enter.get('handoff')==='1',bridgeFrom=carry?.54:0;
 const rawDemoName=new URLSearchParams(location.hash.slice(1)).get('demo-name')||'';
 const safeDemoName=[...rawDemoName.normalize('NFC').replace(/[^\p{Script=Latin}\p{Mark} '’.-]/gu,'').trim().replace(/\s+/g,' ')].slice(0,50).join('');
-const demoEnglishName='Avery';
 const editedEnglishName=/\p{Script=Latin}/u.test(safeDemoName)?safeDemoName:'';
-const birthdayEnglishName=giftProfile?.englishName||editedEnglishName||demoEnglishName;
+const birthdayEnglishName=giftProfile?.englishName||editedEnglishName||'';
 const embedded=enter.get('embedded')==='1'&&window.parent!==window;
 const jumpParam=enter.get('scene');
 const jump=['bridge-review','glass','snow','moon','earth','letter'].includes(jumpParam)?jumpParam:null;
@@ -468,7 +472,7 @@ const postcard=document.createElement('figure');postcard.className='postcard-let
 postcard.innerHTML='<div class="postcard-art" aria-hidden="true"><svg viewBox="0 0 240 232" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="postal-dusk" cx=".57" cy=".43" r=".70"><stop stop-color="#26384b"/><stop offset="1" stop-color="#101d2d"/></radialGradient></defs><rect width="240" height="232" fill="url(#postal-dusk)"/><circle cx="132" cy="101" r="35" fill="none" stroke="#bccad0" stroke-opacity=".64" stroke-width=".6"/><path d="M4 190C36 190 39 142 74 146S112 190 162 148s39-42 78-32" fill="none" stroke="#a4b7c3" stroke-opacity=".78" stroke-width=".65"/><path d="M0 202C50 190 52 156 88 161s59 29 104-20 31-35 48-36" fill="none" stroke="#d9c49b" stroke-opacity=".53" stroke-width=".55"/><circle cx="135" cy="171" r="2.1" fill="#f3db9d"/></svg></div><figcaption class="postcard-copy"><span class="postcard-eyebrow">二零二六</span><p>願你走向想去的遠方，<br>回頭也總有一盞燈亮著。</p><span class="postcard-date">2.27</span></figcaption>';
 const letterRecipient=document.createElement('bdi');
 letterRecipient.className='letter-recipient';letterRecipient.lang='en';letterRecipient.dir='ltr';
-letterRecipient.textContent=birthdayEnglishName;
+letterRecipient.textContent=birthdayEnglishName;letterRecipient.hidden=!birthdayEnglishName;
 postcard.querySelector('.postcard-eyebrow').after(letterRecipient);
 if(giftProfile){
  const wish=postcard.querySelector('.postcard-copy p'), date=postcard.querySelector('.postcard-date');
@@ -720,11 +724,11 @@ function paintLetterLabel(text=letterLabel()){
 }
 // Cue presentation is shared. The press zones, progress and gesture handlers
 // still belong to each scene and are not changed by these tokens.
-const cueStroke=(path)=>'<svg class="hbd-cue-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
+const cueStroke=(path)=>'<svg class="hbd-cue-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
 const cueGlyph=Object.freeze({
  press:cueStroke('M8 8a4 4 0 1 1 8 0m-6 5V8a1.6 1.6 0 0 1 3.2 0v4.2l1.1-.3a1.6 1.6 0 0 1 1.8.9l.65-.15a1.55 1.55 0 0 1 1.75 1.55v1.8a4.3 4.3 0 0 1-4.3 4.3h-1.3a4.7 4.7 0 0 1-3.65-1.8L7 15.65a1.35 1.35 0 0 1 .3-1.9 1.45 1.45 0 0 1 1.7.1l1 .75'),
  release:cueStroke('M6 17h12M6.8 11.4l2.4-2.6m8 2.6-2.4-2.6M12 5v5.2m-2.4 3h4.8'),
- tilt:cueStroke('M9 5.1l5.1-1.2a1.2 1.2 0 0 1 1.4.9l3 12.2a1.2 1.2 0 0 1-.9 1.5l-5.2 1.2a1.2 1.2 0 0 1-1.4-.9L8.1 6.6a1.2 1.2 0 0 1 .9-1.5Zm4.5 11.7 1.9-.45M3.5 10a7 7 0 0 1 3-5.5M3.4 6l.1 4 3.7-.9'),
+ tilt:cueStroke('M8 5.4l5.9-1.7a1.4 1.4 0 0 1 1.7 1l3.3 12a1.4 1.4 0 0 1-.9 1.7l-5.9 1.7a1.4 1.4 0 0 1-1.7-1l-3.4-12a1.4 1.4 0 0 1 1-1.7Zm4.7 11.6 2.5-.7M4.3 11.3a6 6 0 0 1 1-4.8M3.1 7.1l2.2-1 1 2.2'),
  push:gestureArrow(0,'hbd-cue-icon')
 });
 function setCueContent(node,text,kind){
@@ -743,80 +747,77 @@ function presentStatus(text,kind=''){
 setCueContent(control,'長按開啟','press');
 const gestureCueStyle=document.createElement('style');
 gestureCueStyle.textContent=`
-.room{
- --cue-edge:#9a8667;--cue-ink:#39423a;--cue-raised:#fff8e7;--cue-base:#f2e5c9;
- --cue-icon:#456352;--cue-shadow:#3429182c;--cue-focus:#416451;--cue-h:44px;--cue-up-w:164px;
-}
-/* A single pill, type size, glyph grid, and pressed treatment. */
-.room :is(.postcard-turn[data-up-swipe], .year-nav .year-next[data-vertical-turn], .envelope-tap-cue[data-hbd-cue], .domino-finale button[data-hbd-cue]),
-.room .domino-finale button:is(#action,.end-lane)[data-hbd-cue],
-.room[data-journey=snow] .caption[data-hbd-cue-status],
-.room[data-journey=seal] .caption[data-hbd-cue-status],
-.room[data-journey=closed-letter] .caption[data-hbd-cue-status]{
+.room{--cue-ink:#41382e;--cue-icon:#456052;--cue-edge:#9b886b;--cue-light:#fcf4e2;--cue-dim:#ede0c4;--cue-focus:#416451}
+.room :is(.hbd-cue-icon,.envelope-tap-cue svg,.up-swipe-glyph){width:14px!important;height:14px!important;flex:none;pointer-events:none;color:currentColor!important}
+.room :is(.postcard-turn[data-up-swipe],.year-nav .year-next[data-vertical-turn],.domino-finale button.end-lane[data-up-swipe]),
+.room .domino-finale button:is(#action,#reset,.end-lane),.room .envelope-tap-cue[data-hbd-cue],
+.room .postcard-turn,.room button.hbd-carousel-replay,.room .book-wind button:not(.book-wind-test){
  box-sizing:border-box;
- border:1px solid var(--cue-edge)!important;
- border-radius:999px!important;
- background:linear-gradient(160deg,var(--cue-raised),var(--cue-base))!important;
- color:var(--cue-ink)!important;
- box-shadow:inset 0 1px #fff9,0 2px 8px var(--cue-shadow)!important;
- font:500 13px/1.2 system-ui,sans-serif!important;
- letter-spacing:.02em!important;
+ border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
+ font:500 12px/1.2 system-ui,sans-serif!important;letter-spacing:.025em!important;
+ min-height:44px!important;height:44px;min-width:44px!important;padding:0 9px!important;color:var(--cue-ink)!important;
+ justify-content:center;align-items:center;gap:4px!important;isolation:isolate;white-space:nowrap;
 }
-.room :is(.postcard-turn[data-up-swipe], .year-nav .year-next[data-vertical-turn], .domino-finale .end-lane[data-up-swipe]){
- width:min(var(--cue-up-w),calc(100vw - 32px))!important;
- min-width:0!important;
- max-width:none!important;
- height:var(--cue-h)!important;
- min-height:var(--cue-h)!important;
- padding:0 12px!important;
- gap:6px!important;
- justify-content:center;
- align-items:center;
-}
-.room :is(.postcard-turn[data-up-swipe], .year-nav .year-next[data-vertical-turn], .domino-finale button[data-hbd-cue]):not([hidden]){
+.room :is(.postcard-turn[data-up-swipe],.year-nav .year-next[data-vertical-turn],.domino-finale button.end-lane[data-up-swipe]):not([hidden]),
+.room .domino-finale button:is(#action,#reset,.end-lane):not([hidden]){
  display:inline-flex;
- align-items:center;
- justify-content:center;
- gap:6px;
 }
-.room .domino-finale button[data-hbd-cue]:not([hidden]){height:var(--cue-h);min-height:var(--cue-h);padding-inline:12px}
-.room .domino-finale button[data-hbd-cue]:not([hidden])[data-motion-state=hold]{background:linear-gradient(160deg,#e3ebd6,var(--cue-base))!important}
-.room .domino-finale button[data-hbd-cue][hidden]{display:none!important}
-.room[data-calendar][data-journey=closed-letter] .envelope-tap-cue[data-hbd-cue]{height:var(--cue-h);min-height:var(--cue-h);padding-inline:12px;gap:6px}
-.room :is(.hbd-cue-icon,.envelope-tap-cue svg){width:18px!important;height:18px!important;flex:none;pointer-events:none;color:var(--cue-icon)!important}
-.room :is(.postcard-turn[data-up-swipe], .year-nav .year-next[data-vertical-turn], .envelope-tap-cue[data-hbd-cue], .domino-finale button[data-hbd-cue]):focus-visible{
- outline:2px solid var(--cue-focus)!important;outline-offset:3px!important;
+.room .domino-finale button:is(#action,#reset){position:relative}
+.room .book-wind button:not(.book-wind-test){position:relative}
+.room .domino-finale button.end-lane[data-up-swipe],
+.room .postcard-turn[data-up-swipe],.room .year-nav .year-next[data-vertical-turn]{width:max-content!important;max-width:calc(100vw - 32px)}
+.room[data-calendar] .year-next[data-vertical-turn]:not([hidden]){display:inline-flex}
+.room[data-calendar] .postcard-turn[data-up-swipe]:not([hidden]){display:inline-flex}
+/* On dark backgrounds leave the swipe instruction as legible type, not a box. */
+.room[data-calendar] .year-nav .year-next[data-vertical-turn]{color:#f1e5cc!important;text-shadow:0 1px 3px #080b15}
+.room .domino-finale button.end-lane[data-up-swipe]{text-decoration:none}
+.room :is(.postcard-turn[data-up-swipe],.year-nav .year-next[data-vertical-turn],.domino-finale button.end-lane[data-up-swipe])::after{content:none!important}
+/* A 30px outer line with a 44px touch target. Only tap controls get it. */
+.room :is(.envelope-tap-cue[data-hbd-cue],.postcard-turn:not([data-up-swipe]),button.hbd-carousel-replay) ::selection{background:transparent}
+.room .domino-finale button:is(#action,#reset,.end-lane:not([data-up-swipe]))::after,
+.room :is(.envelope-tap-cue[data-hbd-cue],.postcard-turn:not([data-up-swipe]),button.hbd-carousel-replay,.book-wind button:not(.book-wind-test))::after{
+ content:"";position:absolute;inset:7px 0;z-index:-1;border-radius:999px;pointer-events:none;
+ border:1px solid var(--cue-edge);background:linear-gradient(160deg,var(--cue-light),var(--cue-dim));
+ box-shadow:inset 0 1px #fff8;
 }
-.room :is(.postcard-turn[data-up-swipe], .year-nav .year-next[data-vertical-turn], .envelope-tap-cue[data-hbd-cue], .domino-finale button[data-hbd-cue]):active:not(:disabled){
- background:linear-gradient(160deg,#e8e3cb,#e6d5ac)!important;
- box-shadow:inset 0 1px 3px #725f3849!important;
+.room .domino-finale button:is(#action,#reset,.end-lane:not([data-up-swipe])):active::after,
+.room :is(.envelope-tap-cue[data-hbd-cue],.postcard-turn:not([data-up-swipe]),button.hbd-carousel-replay,.book-wind button:not(.book-wind-test)):active::after{
+ background:#e8dfc3;box-shadow:inset 0 1px 2px #6b5a3b3d;
 }
+.room .domino-finale button:is(#action,#reset,.end-lane)[hidden],
+.room .postcard-turn[hidden],.room .year-nav .year-next[hidden]{display:none!important}
 .room .caption[data-hbd-cue-status]{
- width:max-content!important;max-width:calc(100% - 36px)!important;min-height:var(--cue-h);
- margin-inline:auto;padding:7px 13px 8px;inset-inline:0;
+ width:max-content!important;max-width:calc(100% - 36px)!important;min-height:36px;
+ margin-inline:auto;padding:5px 3px;inset-inline:0;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+ border:0!important;border-radius:0;background:none!important;box-shadow:none!important;
+ color:#fff1d4;text-shadow:0 1px 3px #080d16,0 0 7px #080d16,1px 0 2px #101720;
+ font:500 12px/1.3 system-ui,sans-serif;letter-spacing:.045em;
 }
-.room .caption[data-hbd-cue-status] p{display:inline-flex;align-items:center;gap:6px;justify-content:center;margin:0!important;min-width:0}
-.room[data-journey=snow] .caption[data-hbd-cue-status] progress:not([hidden]){background:#d0bd91;box-shadow:none;height:3px;margin:0 0 1px}
-.room[data-journey=snow] .caption[data-hbd-cue-status] progress::-webkit-progress-bar{background:#d0bd91}
-.room[data-journey=snow] .caption[data-hbd-cue-status] progress::-webkit-progress-value{background:var(--cue-icon)}
-.room[data-journey=snow] .caption[data-hbd-cue-status] progress::-moz-progress-bar{background:var(--cue-icon)}
+.room .caption[data-hbd-cue-status] p{display:inline-flex;align-items:center;gap:4px;justify-content:center;margin:0!important}
+.room[data-journey=snow] .caption[data-hbd-cue-status] progress:not([hidden]){background:#546170;box-shadow:none;height:3px;margin:0 0 1px}
+.room[data-journey=snow] .caption[data-hbd-cue-status] progress::-webkit-progress-value{background:#f5dfad}
+.room[data-journey=snow] .caption[data-hbd-cue-status] progress::-moz-progress-bar{background:#f5dfad}
 .room[data-calendar][data-journey=closed-letter] .caption[data-hbd-cue-status]{visibility:hidden}
 .room[data-calendar][data-book=true]:not([data-domino-active]) .postcard-turn:not([data-up-swipe]){
- top:calc(var(--cal-c) + var(--cal-h)/2 + 57px);
+ top:calc(var(--cal-c) + var(--cal-h)/2 + 48px);
 }
 .room .hold .hbd-cue-icon{display:none}
 @media (hover:none), (pointer:coarse){
  .room[data-journey=seal] .hold{
-  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  height:var(--cue-h);min-height:var(--cue-h);padding:0 12px;
-  background:linear-gradient(160deg,var(--cue-raised),var(--cue-base));
-  color:var(--cue-ink);border-color:var(--cue-edge);box-shadow:inset 0 1px #fff9,0 2px 8px var(--cue-shadow);
-  font:500 13px/1.2 system-ui,sans-serif;letter-spacing:.02em;
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;height:44px;min-height:44px;padding:0 10px;
+  color:#f5e8ce;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none;-webkit-backdrop-filter:none;
+  font:500 12px/1.2 system-ui,sans-serif;letter-spacing:.045em;text-shadow:0 1px 4px #080a13;
  }
+ .room[data-journey=seal] .hold::after{display:none}
  .room[data-journey=seal] .hold .hbd-cue-icon{display:block}
- .room[data-journey=seal] .hold:active{background:#e9debe;box-shadow:inset 0 1px 3px #725f3849}
 }
+.carousel-recipient{position:absolute;z-index:3;left:50%;bottom:max(24px,calc(env(safe-area-inset-bottom) + 16px));translate:-50% 0;
+ margin:0;width:max-content;max-width:85%;white-space:normal;overflow-wrap:anywhere;text-align:center;pointer-events:none;
+ color:#524331;text-shadow:0 1px 2px #fff3d5;font:500 clamp(14px,3.7vw,20px)/1.2 "Playfair Display",Georgia,serif;letter-spacing:.045em;
+ opacity:0;transition:opacity .23s ease}
+[data-carousel-handoff=painted]:is([data-model-stage=musicbox-rises],[data-model-stage=carousel]) .carousel-recipient{opacity:1}
+@media(prefers-reduced-motion:reduce){.carousel-recipient{transition:none}}
 `;
 document.head.append(gestureCueStyle);
 const envelopeTapCue=document.createElement('button');
@@ -2060,8 +2061,8 @@ landscapeView.addEventListener('change',e=>{
 const seal=finale.querySelector('.date-seal');
 const recipient='demo';
 // Keep the public sample separate from device and gift-link profiles.
-const demoSealProfile={name:'小星',birthYear:2000,birthDate:'2000-02-27'};
-let recipientName=giftProfile?.englishName||demoSealProfile.name;
+const demoSealProfile={birthYear:2000,birthDate:'2000-02-27'};
+const recipientName=birthdayEnglishName;
 birthYear=giftProfile?.birthYear??demoSealProfile.birthYear;
 zodiacBirthDate=giftProfile?.birthDate||demoSealProfile.birthDate;
 function sealDateLabel(year,dob){
@@ -2076,7 +2077,7 @@ function sealDateLabel(year,dob){
 }
 const sealNameLine=seal.querySelector('[data-seal-part="name"]');
 seal.querySelector('[data-seal-part="birth"] textPath').textContent=sealDateLabel(birthYear,zodiacBirthDate);
-sealNameLine.querySelector('textPath').textContent=giftProfile?birthdayEnglishName:birthdayEnglishName.toUpperCase();
+sealNameLine.querySelector('textPath').textContent=birthdayEnglishName;
 seal.querySelector('[data-seal-part="age"]').textContent=Number.isInteger(birthYear)&&birthYear>=1901&&birthYear<=2026?String(giftProfile?.age??2026-birthYear):'';
 let fittedSealName=null;
 function fitEngravedSeal(){
@@ -2428,7 +2429,7 @@ const scheme=new Map([[0,'#e6cbb5'],[10,'#d1dccf'],[12,'#e1d9bf'],[20,'#e3c9b3']
 let previous,readyFont=false;
 function setName(){
  const v=String(getName()??'').trim().replace(/\s+/g,' ');
- const parts=v.split(' ');names=[v];
+ const parts=v.split(' ');names=v?[v]:[];
  if(v.length>16&&parts.length>1){let best=1;for(let i=1;i<parts.length;i++)if(Math.abs(parts.slice(0,i).join(' ').length-parts.slice(i).join(' ').length)<Math.abs(parts.slice(0,best).join(' ').length-parts.slice(best).join(' ').length))best=i; names=[parts.slice(0,best).join(' '),parts.slice(best).join(' ')];}
  inkDirty=true;
 }
@@ -2582,7 +2583,8 @@ function createDominoFinale(host,hbdSound,onExit){
  }
 
 const canvas=layer.querySelector('canvas'), g=canvas.getContext('2d'), hint=layer.querySelector('.hint'), action=byId('action'), reset=byId('reset'), reduce=matchMedia('(prefers-reduced-motion: reduce)');let w,h,dpr,view='mobile',phase='page',start=0,drag=0,gesture=null,hit=null,frame=0,launch=0;
- const greetingName=giftProfile||editedEnglishName?birthdayEnglishName:birthdayEnglishName.toUpperCase();
+ const greetingName=birthdayEnglishName;
+ const greetingLabel=greetingName?'Happy Birthday · '+greetingName:'Happy Birthday';
  const mosaicFontCSS=document.createElement('style');
  mosaicFontCSS.textContent='@font-face{font-family:"Playfair Display";font-weight:500;src:url(./playfair.woff2) format("woff2")}@font-face{font-family:"Great Vibes";font-weight:400;src:url(./great-vibes.woff2) format("woff2")}';
  document.head.append(mosaicFontCSS);
@@ -2717,7 +2719,7 @@ function draw(now){
    const nearQuad=mosaic.first(w,h,shownAngle,phase==='cascade'?elapsedMs:0);
    if(phase==='ready'){positionHit();drawPushArrow(nearQuad);}
    if(phase==='ready'||(phase==='cascade'&&!fast&&shownAngle<.25))placeInk(nearQuad.map((_,i,a)=>a[(i+1)%4]));
-   if(phase==='done'){layer.setAttribute('aria-label','Happy Birthday · '+greetingName);if(view==='desktop')positionDesktopLift();else positionMobileBoard();}
+   if(phase==='done'){layer.setAttribute('aria-label',greetingLabel);if(view==='desktop')positionDesktopLift();else positionMobileBoard();}
    if(phase==='cascade')request();
    return;
  }
@@ -2832,7 +2834,7 @@ finishSensor.addEventListener('keydown',e=>{if(e.isTrusted&&e.key==='ArrowUp'&&!
 const desktopLift=document.createElement('button');desktopLift.type='button';desktopLift.className='end-drag';
 desktopLift.dataset.carouselDesktopDrag='';desktopLift.hidden=true;
 desktopLift.setAttribute('aria-label','向上拖動生日牌，查看木馬（也可按方向鍵上）');
-desktopLift.innerHTML=endSvg('<circle cx="12" cy="19" r="1.1" fill="currentColor"/><path d="M12 6.5v9m-3.8-5.2L12 6.5l3.8 3.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>');
+desktopLift.innerHTML=gestureArrow(-90,'hbd-cue-icon');
 layer.insertBefore(desktopLift,layer.querySelector('footer'));
 let desktopGrip=null;
 function positionDesktopLift(){
@@ -3040,9 +3042,13 @@ function openCarousel(motionDriven){
  if(closeCarousel||phase!=='done')return;
  if(view==='desktop')desktopLift.setAttribute('aria-busy','true');
  else {finishSensor.setAttribute('aria-busy','true');finishLabel('正在準備木馬');finishVisual(0,'loading');finishSensor.disabled=true;}
- const shell=document.createElement('section');shell.setAttribute('aria-label','木馬結尾');shell.setAttribute('aria-hidden','true');shell.inert=true;shell.dataset.carouselHandoff='waiting';
+ const shell=document.createElement('section');shell.setAttribute('aria-label',greetingName?'木馬結尾 · '+greetingName:'木馬結尾');shell.setAttribute('aria-hidden','true');shell.inert=true;shell.dataset.carouselHandoff='waiting';
  shell.style.cssText='position:absolute;inset:0;overflow:hidden;z-index:50;visibility:hidden;pointer-events:none';
- const close=document.createElement('button');close.type='button';close.textContent='從頭重看';close.style.cssText='position:absolute;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:3;color:#514439;background:#f5ecdc;border:1px solid #a79d88;border-radius:22px;padding:7px 12px';shell.append(close);
+ const close=document.createElement('button');close.type='button';close.className='hbd-carousel-replay';close.textContent='從頭重看';close.style.cssText='position:absolute;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:3;color:#514439;background:#f5ecdc;border:1px solid #a79d88;border-radius:22px;padding:7px 12px';shell.append(close);
+ if(greetingName){
+  const label=document.createElement('p');label.className='carousel-recipient';
+  label.textContent=greetingName;label.lang='en';label.setAttribute('aria-hidden','true');shell.append(label);
+ }
  let mounted=null,cancelled=false,deadline,soundHome=null;
  const dockSound=()=>{
   soundHome=document.createComment('sound control');audioToggle.before(soundHome);
