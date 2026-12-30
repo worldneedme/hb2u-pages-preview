@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>GPT-HBD</title><meta name="hbd-preview-revision" content="3e71bc77ca">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>GPT-HBD</title><meta name="hbd-preview-revision" content="e00f77f5ac">
 <!--
 Adapted from "Black Mirror (CSS) title animation" by robjoeol (Rob O'Leary),
 https://codepen.io/robjoeol/pen/OPRYqMJ — MIT (CodePen public Pens).
@@ -620,4 +620,33 @@ document.querySelector('.replay').addEventListener('click',()=>{room.dataset.sta
  });
  observer.observe(room,{childList:true,subtree:true});
 })();
-</script><script type="module" src="./glass-journey.js?v=3e71bc77ca"></script></body></html>
+</script><script>
+(() => {
+ const root=document.querySelector('.room');if(!root||!window.MutationObserver)return;
+ const copy={"上滑開啟年歲冊": "上滑", "上滑查看骨牌": "上滑", "翻開年歲": "繼續", "橫過來，或點這裡看明信片": "橫過來，或輕觸繼續", "未收到方向資料，輕觸直接看八音盒": "未收到方向資料，輕觸繼續", "未收到方向資料，可輕觸直接看八音盒。": "未收到方向資料，可輕觸繼續。", "微抬手機，也可輕觸直接看八音盒": "微抬手機，也可輕觸繼續", "感應未回覆，輕觸直接看八音盒": "感應未回覆，輕觸繼續", "未開啟動作感應，輕觸直接看八音盒": "未開啟動作感應，輕觸繼續", "直接看八音盒": "輕觸繼續", "向上拖動生日牌，查看木馬（也可按方向鍵上）": "向上拖動，也可按向上鍵", "角度已收到，木馬準備出現…": "角度已收到，請稍候…", "瀏覽器未回覆方向感應，仍可直接看木馬。": "瀏覽器未回覆方向感應，仍可輕觸繼續。", "未開啟方向感應，仍可直接看木馬。": "未開啟方向感應，仍可輕觸繼續。", "正在準備木馬": "正在準備", "準備八音盒": "準備中", "再試一次，輕觸看八音盒": "輕觸再試一次", "翻到多米諾": "上滑"}, select='.postcard-turn,.year-next,.year-open,.page-corner,.end-lane,.end-drag,.hint,.letter-rotate-cue';
+ const exact=x=>Object.hasOwn(copy,x.trim())?copy[x.trim()]:null;
+ function clean(el){
+  for(const key of ['aria-label','title']){
+   const old=el.getAttribute(key);const safe=old&&exact(old);
+   if(safe)el.setAttribute(key,safe);
+  }
+  const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+  for(let t=w.nextNode();t;t=w.nextNode()){
+   const safe=exact(t.data);if(safe)t.data=safe;
+  }
+ }
+ new MutationObserver(records=>{
+  const changed=new Set();
+  for(const r of records){
+   const target=r.target.nodeType===1?r.target:r.target.parentElement;
+   const cue=target?.closest(select);if(cue)changed.add(cue);
+   if(r.type==='childList')for(const el of r.addedNodes)if(el.nodeType===1){
+    if(el.matches(select))changed.add(el);
+    for(const hint of el.querySelectorAll(select))changed.add(hint);
+   }
+  }
+  for(const el of changed)clean(el);
+ }).observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title']});
+ root.querySelectorAll(select).forEach(clean);
+})();
+</script><script type="module" src="./glass-journey.js?v=e00f77f5ac"></script></body></html>

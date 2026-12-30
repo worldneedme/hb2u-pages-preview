@@ -210,24 +210,27 @@ function makeHbdSound({living=()=>true}={}){
   restorePlayback();syncBox();
  }
  function noteCaptureRelease(){endingOutputRefresh=true;}
+ function switchToPlayback(){
+  try{const session=navigator.audioSession;if(session&&session.type!=='playback')session.type='playback';}catch{}
+ }
+ function retireCaptureOutput(){
+  if(!endingOutputRefresh)return;
+  endingOutputRefresh=false;
+  if(!ac)return;
+  const old=ac;
+  pauseBook();pauseBox();stopTransient();stopVoices(breathVoices);stopVoices(paperVoices);
+  breathPaperBank.length=0;ac=bus=buf=breathOutput=null;lastPaper=-Infinity;
+  try{void old.close().catch(()=>{});}catch{}
+ }
+ function completeCalendarCapture(){
+  // The input tracks have already ended. Retire the shared recording graph
+  // now, so the next tap never has to close and open audio routes together.
+  switchToPlayback();retireCaptureOutput();
+ }
  function prepareEndingOutput(trusted=false){
   if(off||quiet||document.hidden||!living())return;
-  const activated=trusted||navigator.userActivation?.isActive===true;
-  if(!activated){restorePlayback();return;}
-  try{
-   const session=navigator.audioSession;
-   if(session&&session.type!=='playback')session.type='playback';
-  }catch{}
-  if(endingOutputRefresh&&ac){
-   // iOS may leave a running context on the old recording route. Reopen the
-   // speaker graph inside the next user gesture, not in a sensor callback.
-   const old=ac;
-   pauseBook();pauseBox();stopTransient();stopVoices(breathVoices);stopVoices(paperVoices);
-   breathPaperBank.length=0;ac=bus=buf=breathOutput=null;lastPaper=-Infinity;
-   try{void old.close().catch(()=>{});}catch{}
-  }
-  endingOutputRefresh=false;
-  return unlock();
+  if(!(trusted||navigator.userActivation?.isActive===true)){restorePlayback();return;}
+  completeCalendarCapture();return unlock();
  }
  function musicBoxBeat(){
   if(!boxWanted||boxOrigin===null||!can())return null;
@@ -379,7 +382,7 @@ function makeHbdSound({living=()=>true}={}){
    case 'reveal':N(0,1.13,2220,1390,.143,1.45,.22);N(.08,.8,645,390,.075,.75,.06);break;
   }
  }
- return{unlock,resumeNeeded:()=>ac&&(ac.state==='suspended'||ac.state==='interrupted'),hit,wind,stopWind,stop,startMusicBox,musicBoxBeat,setBookAudio,paperTurn,paperLand,breathPaper,stopBreathPaper,restorePlayback,noteCaptureRelease,prepareEndingOutput,captureContext:()=>ac,
+ return{unlock,resumeNeeded:()=>ac&&(ac.state==='suspended'||ac.state==='interrupted'),hit,wind,stopWind,stop,startMusicBox,musicBoxBeat,setBookAudio,paperTurn,paperLand,breathPaper,stopBreathPaper,restorePlayback,noteCaptureRelease,completeCalendarCapture,prepareEndingOutput,captureContext:()=>ac,
   setMuted(v){off=Boolean(v);if(off)suspendSceneAudio();else{level();syncBox();syncBookAudio();}},
   setQuiet(v){quiet=Boolean(v);if(quiet)suspendSceneAudio();else{level();syncBox();syncBookAudio();}}};
 }
@@ -761,7 +764,7 @@ bookMotionStyle.textContent+="\n/* One textured face throughout snow, lunar reve
 bookMotionStyle.textContent+='\n.room[data-book=true] .year-nav :is(.year-prev,.year-next){display:inline-grid;place-items:center;box-sizing:border-box;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:50%;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}.room[data-book=true] .year-nav :is(.year-prev,.year-next)[hidden]{display:none}.year-nav .year-turn-arrow{width:24px;height:24px;pointer-events:none}.year-nav :is(.year-prev,.year-next):focus-visible{outline:1px solid #e4ca97;outline-offset:2px}.year-nav [data-press-repeat]{box-shadow:inset 0 0 0 1px #f3e3bb9e,0 0 9px #d1ab5d44}.postcard-letter[data-edge-hold="next"] .page-corner.next::after,.postcard-letter[data-edge-hold="prev"] .page-corner.prev::after{opacity:1;transform:scale(1)}';
 document.head.append(bookMotionStyle);
 const frontPocket=document.createElement('div');frontPocket.className='paper-pocket foreground-pocket';frontPocket.setAttribute('aria-hidden','true');finale.append(frontPocket);
-const postcardControl=document.createElement('button');postcardControl.type='button';postcardControl.className='postcard-turn';postcardControl.lang='zh-Hant';postcardControl.hidden=true;postcardControl.textContent='橫過來，或點這裡看明信片';room.append(postcardControl);
+const postcardControl=document.createElement('button');postcardControl.type='button';postcardControl.className='postcard-turn';postcardControl.lang='zh-Hant';postcardControl.hidden=true;postcardControl.textContent='橫過來，或輕觸繼續';room.append(postcardControl);
 let letterSettling=false,letterSettleToken=0;
 const landscapeView=matchMedia('(orientation: landscape)');
 const phoneLayoutTest=enter.get('phone-test')==='1';
@@ -790,7 +793,7 @@ turnCue.id='letter-rotate-label';room.append(turnCue);
 const gestureArrowPath='M-11 5C-9-6-2-8 10-2M4-7 10-2 3 1';
 const sharedGestureArrow=new Path2D(gestureArrowPath);
 const gestureArrow=(angle,cls='')=>'<svg class="'+cls+'" viewBox="-13 -13 26 26" aria-hidden="true" focusable="false"><path d="'+gestureArrowPath+'" transform="rotate('+angle+')" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const upSwipeCopy=Object.freeze({open:'上滑開啟年歲冊',page:'上滑翻頁',domino:'上滑查看骨牌'});
+const upSwipeCopy=Object.freeze({open:'上滑',page:'上滑翻頁',domino:'上滑'});
 const upSwipeGlyph=()=>gestureArrow(-90,'up-swipe-glyph hbd-cue-icon').replace('stroke-width="1.45"','stroke-width="1.22"');
 const upSwipeContent=text=>upSwipeGlyph()+'<span data-swipe-caption>'+text+'</span>';
 function paintLetterLabel(text=letterLabel()){
@@ -1145,7 +1148,7 @@ function renderLayout(){
 }
 narrowQuery.addEventListener('change',renderLayout);
 const turnNav=document.createElement('nav');turnNav.className='year-nav';turnNav.lang='zh-Hant';turnNav.setAttribute('aria-label','年份翻頁');turnNav.hidden=true;
-turnNav.innerHTML='<button type="button" class="year-prev">上一年</button><button type="button" class="year-open">翻開年歲</button><button type="button" class="year-next">下一年</button>';room.append(turnNav);
+turnNav.innerHTML='<button type="button" class="year-prev">上一年</button><button type="button" class="year-open">繼續</button><button type="button" class="year-next">下一年</button>';room.append(turnNav);
 const yrPrev=turnNav.querySelector('.year-prev'),yrNext=turnNav.querySelector('.year-next'),yrOpen=turnNav.querySelector('.year-open');
 const sidewaysLeafArrow=dir=>'<svg class="year-turn-arrow" viewBox="-12 -11 24 24" aria-hidden="true" focusable="false"><g'+(dir<0?' transform="scale(-1 1)"':'')+'><path d="M-11 5C-9-6-2-8 10-2M4-7 10-2 3 1" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
 const verticalLeafArrow=dir=>gestureArrow(dir<0?90:-90,'year-turn-arrow');
@@ -1335,9 +1338,12 @@ function finishMic(msg=''){
  resetPuff();restoreCaptureSession();windEchoUntil=-Infinity;hbdSound.stopBreathPaper();setWindMessage(msg);syncWind();
  if(hadMic){
   hbdSound.noteCaptureRelease();
-  hbdSound.restorePlayback();
-  // One delayed check covers the route transition without undoing mute or a new mic session.
-  setTimeout(()=>{if(retiredTicket===micTicket)hbdSound.restorePlayback();},180);
+  // A deliberate stop before the end still restores ordinary paper sounds.
+  // The last leaf instead retires capture without resuming its recording graph.
+  if(nowYear!==2026){
+   hbdSound.restorePlayback();
+   setTimeout(()=>{if(retiredTicket===micTicket)hbdSound.restorePlayback();},180);
+  }
  }
 }
 function stopWindTest(){auditHeld=false;burstStart=null;windNotBefore=0;cancelAnimationFrame(windAuditRaf);windAuditRaf=0;}
@@ -1584,7 +1590,7 @@ function updateBook(){
  syncYearControlBoundaries();
  const swipeCaption=yrNext.querySelector('[data-swipe-caption]');
  if(swipeCaption){const text=last?upSwipeCopy.domino:upSwipeCopy.page;if(swipeCaption.textContent!==text)swipeCaption.textContent=text;}
- yrNext.setAttribute('aria-label',last?'翻到多米諾':'下一頁');corners[1].setAttribute('aria-label',last?'翻到多米諾':'翻到下一頁');
+ yrNext.setAttribute('aria-label',last?(isCalendar()?'上滑':'繼續'):'下一頁');corners[1].setAttribute('aria-label',last?'繼續':'翻到下一頁');
  corners.forEach(el=>{el.hidden=!bookMode||viewPending||isCalendar()||narrowBook.matches;});renderLayout();syncWind();
  if(bookMode){
   warmPrint(nowYear);warmPrint(nowYear+1);warmPrint(nowYear-1);
@@ -2063,7 +2069,10 @@ function finishTurn(target,token){
  if(token!==bookToken)return;
  if(target!==nowYear){windSettledAt=performance.now();hbdSound.paperLand(Math.sign(target-nowYear));if(micMode==='active')windMark('landed',windSettledAt);}
  resetLeaf();nowYear=target;turning=false;activeTarget=null;
- if(nowYear===2026&&(micMode!=='idle'||auditHeld))stopBookWind();
+ if(nowYear===2026){
+  if(micMode!=='idle'||auditHeld)stopBookWind();
+  hbdSound.completeCalendarCapture();
+ }
  paintPrint(target);updateBook();
  if(nowYear!==2026&&micMode==='active')primeWindPrint();
  if(queuedTurns.length){const delta=queuedTurns.shift();void runTurn(delta);return;}
@@ -2250,7 +2259,7 @@ const runPaper=(node,frames,duration,easing)=>reduced||!node.animate?null:node.a
 const restingPaper='translate(-50%,-50%)';
 const shutBook='rotateY(177deg)',flatBook='rotateY(0deg)';
 const driftCurve='cubic-bezier(.52,.06,.43,1)', hingeCurve='cubic-bezier(.42,.06,.19,1)';
-const letterLabel=()=>isCalendar()?upSwipeCopy.open:'翻開年歲';
+const letterLabel=()=>isCalendar()?upSwipeCopy.open:'繼續';
 const liftedPaper='translate(-50%,calc(-50% - 25px))';
 let portraitInk=null,creaseRun=null,autoOpening=null;
 const fitPaper=(ink,w,h)=>Math.min(w/ink.width,h/ink.height);
@@ -2934,7 +2943,7 @@ function snapshot(w,h,dpr){
 return {first,draw,snapshot,bounds,end,contacts,leadAngle:(ms,a)=>chainAngle(0,ms,a)};
 }
 function createDominoFinale(host,hbdSound,onExit){
- const layer=document.createElement('section');layer.className='domino-finale';layer.lang='zh-Hant';layer.hidden=true;layer.tabIndex=-1;layer.setAttribute('aria-label','末頁 · 多米諾');
+ const layer=document.createElement('section');layer.className='domino-finale';layer.lang='zh-Hant';layer.hidden=true;layer.tabIndex=-1;layer.setAttribute('aria-label','生日頁 · 下一幕');
  layer.innerHTML='<canvas aria-hidden="true"></canvas><div class="domino-rest-leaf domino-ink" aria-hidden="true" hidden></div><div class="domino-ink domino-first-leaf" aria-hidden="true"></div><button class="domino-push" type="button" aria-label="向右推第一塊骨牌，也可以輕點" hidden></button><footer><p class="hint" aria-live="polite"></p><div><button id="action" type="button">推第一塊</button><button id="reset" type="button">回到年歲</button></div></footer>';
  host.append(layer);
  const byId=id=>layer.querySelector('#'+id), ink=layer.querySelector('.domino-first-leaf'),rest=layer.querySelector('.domino-rest-leaf'),pushSurface=layer.querySelector('.domino-push');
@@ -3186,7 +3195,7 @@ bookMotionStyle.textContent+=`
 
 `;
 const finishSensor=document.createElement('button');finishSensor.type='button';finishSensor.className='end-lane';finishSensor.setAttribute('data-hbd-cue','');finishSensor.dataset.carouselSensor='';finishSensor.hidden=true;reset.before(finishSensor);
-const laneText={off:'開啟動作感應',permission:'等待授權',waiting:'微抬手機',tracking:'微抬手機',hold:'微抬手機','no-data':'直接看八音盒',denied:'直接看八音盒',unavailable:'直接看八音盒',loading:'準備八音盒',retry:'再試一次'};
+const laneText={off:'開啟動作感應',permission:'等待授權',waiting:'微抬手機',tracking:'微抬手機',hold:'微抬手機','no-data':'輕觸繼續',denied:'輕觸繼續',unavailable:'輕觸繼續',loading:'準備中',retry:'再試一次'};
 function finishLabel(value){finishSensor.setAttribute('aria-label',value);}
 function manualMobile(){
  if(!isLandedMobile()||closeCarousel)return;
@@ -3195,7 +3204,7 @@ function manualMobile(){
 // Desktop uses the plaque itself as a mouse drag grip; the SVG is only a cue.
 const desktopLift=document.createElement('button');desktopLift.type='button';desktopLift.className='end-drag';
 desktopLift.dataset.carouselDesktopDrag='';desktopLift.hidden=true;
-desktopLift.setAttribute('aria-label','向上拖動生日牌，查看木馬（也可按方向鍵上）');
+desktopLift.setAttribute('aria-label','向上拖動，也可按向上鍵');
 desktopLift.innerHTML=gestureArrow(-90,'hbd-cue-icon');
 layer.insertBefore(desktopLift,layer.querySelector('footer'));
 let desktopGrip=null;
@@ -3270,7 +3279,7 @@ function stopFinishSensor(){
 function syncFinishSensor(){
  syncEndBack();syncDesktopLift();const show=isLandedMobile();finishSensor.hidden=!show;
  if(!show){if(finishMode)stopFinishSensor();return;}
- if(!closeCarousel&&!canFinishSensor()){finishSensor.disabled=false;finishLabel('直接看八音盒');finishVisual(0,'unavailable');}
+ if(!closeCarousel&&!canFinishSensor()){finishSensor.disabled=false;finishLabel('輕觸繼續');finishVisual(0,'unavailable');}
 }
 new MutationObserver(syncFinishSensor).observe(layer,{attributes:true,attributeFilter:['data-phase','hidden']});
 // Project the world-up vector into the screen's near/far direction. Unlike a
@@ -3289,8 +3298,8 @@ function waitForFinishData(){
  clearTimeout(motionWait);
  motionWait=setTimeout(()=>{
   if(finishMode!=='active'||finishSeen||closeCarousel||document.hidden)return;
-  stopFinishSensor();finishLabel('未收到方向資料，輕觸直接看八音盒');finishVisual(0,'no-data');
-  hint.textContent='未收到方向資料，可輕觸直接看八音盒。';
+  stopFinishSensor();finishLabel('未收到方向資料，輕觸繼續');finishVisual(0,'no-data');
+  hint.textContent='未收到方向資料，可輕觸繼續。';
  },2500);
 }
 function senseFinish(e){
@@ -3307,7 +3316,7 @@ function senseFinish(e){
   if(!closeCarousel){
    finishNear=Math.abs(deg)>60&&Math.abs(deg)<115;finishLimit=finishNear?6:9;
    hint.textContent='已感應。讓手機上緣稍微仰起，不用整台往上移。';
-   finishLabel('微抬手機，也可輕觸直接看八音盒');finishVisual(0,'tracking');
+   finishLabel('微抬手機，也可輕觸繼續');finishVisual(0,'tracking');
   }else deliverTilt?.(pitchFromTilt());
   return;
  }
@@ -3325,7 +3334,7 @@ function senseFinish(e){
  }
  if(moved<finishLimit||finishHold)return;
  const ticket=finishTicket,dir=finishHoldDir=Math.sign(finishRaw);
- hint.textContent='角度已收到，木馬準備出現…';
+ hint.textContent='角度已收到，請稍候…';
  // Some browsers only dispatch again on change. Holding the angle must
  // succeed on its own timer even if orientation events stop while steady.
  finishHold=setTimeout(()=>{
@@ -3343,19 +3352,19 @@ finishSensor.addEventListener('click',e=>{
  const ticket=++finishTicket,D=window.DeviceOrientationEvent;
  finishMode='pending';finishLabel('等待動作感應授權');finishVisual(0,'permission');
  hint.textContent='正在等待瀏覽器確認方向感應。';
- permissionWait=setTimeout(()=>{if(ticket!==finishTicket||finishMode!=='pending')return;stopFinishSensor();finishLabel('感應未回覆，輕觸直接看八音盒');finishVisual(0,'no-data');hint.textContent='瀏覽器未回覆方向感應，仍可直接看木馬。';},6500);
+ permissionWait=setTimeout(()=>{if(ticket!==finishTicket||finishMode!=='pending')return;stopFinishSensor();finishLabel('感應未回覆，輕觸繼續');finishVisual(0,'no-data');hint.textContent='瀏覽器未回覆方向感應，仍可輕觸繼續。';},6500);
  let permission;
  // Request from the user-activated click and only after the mosaic lands.
  try{permission=typeof D?.requestPermission==='function'?D.requestPermission():'granted';}catch{permission='denied';}
  const refused=()=>{
   if(ticket!==finishTicket)return;
-  stopFinishSensor();finishLabel('未開啟動作感應，輕觸直接看八音盒');finishVisual(0,'denied');hint.textContent='未開啟方向感應，仍可直接看木馬。';
+  stopFinishSensor();finishLabel('未開啟動作感應，輕觸繼續');finishVisual(0,'denied');hint.textContent='未開啟方向感應，仍可輕觸繼續。';
  };
  Promise.resolve(permission).then(result=>{
   if(ticket!==finishTicket||closeCarousel||!canFinishSensor())return;
   clearTimeout(permissionWait);permissionWait=0;
   if(result!=='granted'){refused();return;}
-  finishMode='active';finishSeen=false;hbdSound.startMusicBox();finishLabel('微抬手機，也可輕觸直接看八音盒');finishVisual(0,'waiting');
+  finishMode='active';finishSeen=false;hbdSound.startMusicBox();finishLabel('微抬手機，也可輕觸繼續');finishVisual(0,'waiting');
   hint.textContent='感應已允許，正在等手機回傳方向。';
   window.addEventListener('deviceorientation',senseFinish,{passive:true});
   waitForFinishData();
@@ -3400,8 +3409,8 @@ window.addEventListener('pagehide',clearCarouselWarm);
 function openCarousel(motionDriven){
  if(closeCarousel||phase!=='done')return;
  if(view==='desktop')desktopLift.setAttribute('aria-busy','true');
- else {finishSensor.setAttribute('aria-busy','true');finishLabel('正在準備木馬');finishVisual(0,'loading');finishSensor.disabled=true;}
- const shell=document.createElement('section');shell.setAttribute('aria-label',greetingName?'木馬結尾 · '+greetingName:'木馬結尾');shell.setAttribute('aria-hidden','true');shell.inert=true;shell.dataset.carouselHandoff='waiting';
+ else {finishSensor.setAttribute('aria-busy','true');finishLabel('正在準備');finishVisual(0,'loading');finishSensor.disabled=true;}
+ const shell=document.createElement('section');shell.setAttribute('aria-label',greetingName?'生日結尾 · '+greetingName:'生日結尾');shell.setAttribute('aria-hidden','true');shell.inert=true;shell.dataset.carouselHandoff='waiting';
  shell.style.cssText='position:absolute;inset:0;overflow:hidden;z-index:50;visibility:hidden;pointer-events:none';
  const close=document.createElement('button');close.type='button';close.className='hbd-carousel-replay';close.textContent='從頭重看';close.style.cssText='position:absolute;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:3;color:#514439;background:#f5ecdc;border:1px solid #a79d88;border-radius:22px;padding:7px 12px';shell.append(close);
  if(greetingName){
@@ -3421,7 +3430,7 @@ function openCarousel(motionDriven){
   cancelled=true;clearTimeout(deadline);mounted?.dispose();stopFinishSensor();undockSound();
   if(!failed||mounted)hbdSound.stop();clearCarouselWarm();shell.remove();layer.inert=false;closeCarousel=deliverTilt=null;
   finishSensor.removeAttribute('aria-busy');desktopLift.removeAttribute('aria-busy');
-  if(failed&&view==='mobile'){finishLabel('再試一次，輕觸看八音盒');finishVisual(0,'retry');}
+  if(failed&&view==='mobile'){finishLabel('輕觸再試一次');finishVisual(0,'retry');}
  };
  closeCarousel=cleanup;host.append(shell);
  deadline=setTimeout(()=>cleanup(true),5600);
