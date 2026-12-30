@@ -1,4 +1,4 @@
-import {loadCarouselModel,prewarmCarouselModel,dropCarouselWarm} from "./carousel-model-cache.js?v=fb2989c974";
+import {loadCarouselModel,prewarmCarouselModel,dropCarouselWarm} from "./carousel-model-cache.js?v=c3ba04aecf";
 export {prewarmCarouselModel,dropCarouselWarm};
 /**
  * @license
@@ -3940,12 +3940,27 @@ function _paperWarmCanopy(turn) {
  }
  if(canopy.length!==288*3||(pennant&&replacedFlagTriangles!==16))return false;
  const gold=roofMesh.material.clone();
- gold.name='Warm gold on roof panels only';gold.color.setHex(0xd4a951);
+ gold.name='Warm gold on roof panels only';gold.color.setHex(0xd4a951);gold.roughness=.82;gold.metalness=0;if('clearcoat' in gold)gold.clearcoat=0;
  const ordered=indices.clone();
  ordered.array.set(plain);ordered.array.set(canopy,plain.length);
  geometry.setIndex(ordered);geometry.setDrawRange(0,plain.length+canopy.length);geometry.addGroup(0,plain.length,0);geometry.addGroup(plain.length,canopy.length,1);
  // Colour and material of every non-canopy triangle are untouched.
  roofMesh.material=[roofMesh.material,gold];
+ turn.traverse(o=>{
+  if(!o.isMesh||o.material?.name!=='Paint_White'||o.geometry.index?.count!==13380)return;
+  const geo=o.geometry,idx=geo.index,pos=geo.attributes.position;if(geo.groups.length)return;
+  const body=[],roof=[];
+  for(let j=0;j<idx.count;j+=3){
+   const arc=[idx.getX(j),idx.getX(j+1),idx.getX(j+2)];
+   (arc.every(k=>pos.getY(k)>=4.8&&pos.getY(k)<8.6)?roof:body).push(...arc);
+  }
+  if(roof.length!==864)return;
+  const textile=o.material.clone();textile.name='Matte cream canopy';textile.roughness=.82;textile.metalness=0;
+  if('clearcoat' in textile)textile.clearcoat=0;
+  const ordered=idx.clone();ordered.array.set(body);ordered.array.set(roof,body.length);
+  geo.setIndex(ordered);geo.addGroup(0,body.length,0);geo.addGroup(body.length,roof.length,1);
+  o.material=[o.material,textile];
+ });
  return true;
 }
 // Physical rigid rise through the centered aperture while the floor stays at Y=0.
@@ -3960,8 +3975,17 @@ function _pressSection(pose){
 function _wellOpening(pose){
  return (_pressSection(pose)/(.772*_modelScale))*Ja((pose-.245)/.075)*(1-Ja((pose-.91)/.09));
 }
+let endingSurface=null;
+function resizeEndingCanvas(renderer,width,height){
+ const ratio=Math.min(devicePixelRatio||1,2.25,Math.sqrt(180e4/(width*height)));
+ const px=Math.round(width*ratio),py=Math.round(height*ratio);
+ if(endingSurface?.renderer===renderer&&endingSurface.px===px&&endingSurface.py===py)return;
+ endingSurface={renderer,px,py};
+ if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
+ renderer.setSize(width,height,false);
+}
 let ze=($,Ne,planeY)=>{
- const t=Ja($),q=Ja(($-.66)/.34),ang=Ei(Math.PI*.49999,Math.atan2(1.45,Math.hypot(2.4,3.1)),t)+(n?(Ne-.56)*.11*q:0);
+ const t=Ja($),q=Ja(($-.66)/.34),ang=Ei(Math.PI*.49999,Math.atan2(1.45,Math.hypot(2.4,3.1)),t);
  const az=.18*t,focus=.5,r=Ei(6,Math.hypot(2.4,3.1,1.45),t);
  V.position.set(Math.sin(az)*Math.cos(ang)*r,focus+Math.sin(ang)*r,Math.cos(az)*Math.cos(ang)*r);
  V.lookAt(0,focus,0);
@@ -3977,7 +4001,7 @@ let ze=($,Ne,planeY)=>{
  }
  V.left=-W*F;V.right=(_-W)*F;V.top=J*F;V.bottom=-(m-J)*F;
  V.updateProjectionMatrix();V.updateMatrixWorld();
-},Ke=()=>{let $=i.getBoundingClientRect();_=Math.max(1,$.width),m=Math.max(1,$.height),M&&(M.setPixelRatio(Math.min(devicePixelRatio||1,2.25,Math.sqrt(180e4/(_*m)))),M.setSize(_,m,!1))};Ke();let tt=new ResizeObserver(Ke);tt.observe(i);let qe=new Qi(c);qe.colorSpace=ut,qe.anisotropy=2;let q=new pt(new Kn(p,g),new Ut({map:qe,transparent:!0,toneMapped:!1,depthWrite:!0}));q.rotation.x=-Math.PI*.5,k.add(q);
+},Ke=()=>{let $=i.getBoundingClientRect();_=Math.max(1,$.width),m=Math.max(1,$.height),M&&resizeEndingCanvas(M,_,m)};Ke();let tt=new ResizeObserver(Ke);tt.observe(i);let qe=new Qi(c);qe.colorSpace=ut,qe.anisotropy=2;let q=new pt(new Kn(p,g),new Ut({map:qe,transparent:!0,toneMapped:!1,depthWrite:!0}));q.rotation.x=-Math.PI*.5,k.add(q);
  const grid=e.liftGrid,mask=document.createElement('canvas');mask.width=11;mask.height=9;
  const maskCtx=mask.getContext('2d'),maskTex=new Qi(mask);
  maskTex.flipY=false;maskTex.generateMipmaps=false;maskTex.minFilter=maskTex.magFilter=St;
@@ -4232,7 +4256,7 @@ if(pennant){
 i.dataset.modelRenderer="webgl",i.dataset.hasTurntable="true"}catch{await mt()}return Qe(0,0,y),{start(){w||N||(w=!0,T=requestAnimationFrame(Le))},primePose(value){
  if(w||N||!Number.isFinite(value))return;
  _cyclePose=$a(value);if(!n)H=_cyclePose*4e3;Qe(_cyclePose,0,y);
-},setPitch(value){
+},primeSpin(value){if(w||N||!Number.isFinite(value))return;_cycleSpin=value;Qe(_cyclePose,value,y);},setPitch(value){
  if(!Number.isFinite(value)||!n)return;
  S=$a(value);
  if(_cycleOverride!==null&&Math.abs(S-_cycleAnchor)>.1)_cycleOverride=null;

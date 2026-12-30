@@ -1297,7 +1297,7 @@ let carouselTurnArt=null;
 function warmCycleArt(){
  if(carouselTurnArt)return carouselTurnArt;
  const im=new Image();im.decoding='async';im.fetchPriority='low';
- im.src='./assets/carousel-turn.webp?v=18006e3ee7';carouselTurnArt=im;return im;
+ im.src='./assets/carousel-turn.webp?v=65c7292cbc';carouselTurnArt=im;return im;
 }
 const endingPosterURL='./carousel-cutout.webp?v=8fe89daa8d99';let endingPosterWarm=null;
 const windQuery=enter,lastWindYear=2026-1;
@@ -2766,6 +2766,7 @@ function openLetter(){
  if(stage!=='closed-letter')return;
  openPoseCache.clear();measureSealBottom();
  idlePrint(birthYear);if(birthYear)idlePrint(birthYear+1);
+ void podium.prewarm('letter');
  autoOpenArmed=!isCalendar()&&phoneView.matches&&!landscapeView.matches;
  letterFoley=0;sealOpenedAt=performance.now();finale.dataset.open='true';seal.setAttribute('aria-expanded','true');
  setStage('open-letter');replay.focus({preventScroll:true});
@@ -2988,6 +2989,7 @@ function beginPressure(e){
  touch=true;
  // Start the small, prioritised queue during the natural opening holds.
  setTimeout(scheduleCalendarPrints,0);
+ void podium.prewarm('opening');
  if(stage==='snow')startSnowHold(pressureTimestamp(e));
  if(stage==='seal')hbdSound.hit('seal');
 }
@@ -3761,8 +3763,25 @@ document.addEventListener('visibilitychange',()=>{
 // requesting any sensors; only a separate explicit tap can ask for motion.
 let carouselModuleJob=null,carouselModule=null,carouselWarmTask=0,carouselWarmKind='';
 function loadCarouselModule(){
- if(!carouselModuleJob)carouselModuleJob=import('./carousel-vinish.js?v=21cef84292').then(m=>(carouselModule=m)).catch(e=>{carouselModuleJob=null;throw e;});
+ if(!carouselModuleJob)carouselModuleJob=import('./carousel-vinish.js?v=f3b13b6ed1').then(m=>(carouselModule=m)).catch(e=>{carouselModuleJob=null;throw e;});
  return carouselModuleJob;
+}
+let openingCarouselWarm=false,letterCarouselWarm=false;
+function earlyCarouselWarm(step){
+ if(document.hidden)return;
+ if(step==='opening'){
+  if(openingCarouselWarm)return;openingCarouselWarm=true;
+  // Start the smaller sharp fallback during the first natural hold.
+  warmCycleArt();
+ }else{
+  if(letterCarouselWarm)return;letterCarouselWarm=true;warmCycleArt();
+ }
+ const run=()=>{
+  if(document.hidden)return;
+  void loadCarouselModule().then(m=>m.prewarmCarouselModel({reduced:reduce.matches,early:true})).catch(()=>{});
+ };
+ if(typeof requestIdleCallback==='function')requestIdleCallback(run,{timeout:900});
+ else setTimeout(run,step==='opening'?520:180);
 }
 function clearCarouselWarm(){
  if(carouselWarmTask){
@@ -3818,7 +3837,7 @@ function lightCarousel(shell,snap,motionDriven,firstPitch){
    const p=display, sx=w/snap.w,sy=h/snap.h, box=snap.box, bw=box.w*sx,bh=box.h*sy;
    const desk=view==='desktop',deck=smooth((p-.02)/.53)*(desk?1:.80);
    const cx=(box.x+box.w*.5)*sx,cy=(box.y+box.h*.50)*sy+bh*.115*deck;
-   const opening=smooth((p-.025)/.47),lift=smooth((p-.19)/.70);
+   const opening=smooth((p-.025)/.47)*(1-smooth((p-.78)/.22)),lift=smooth((p-.19)/.70);
    const rx=bw*.245*opening,ry=bh*.165*opening;
    const size=Math.min(w*.73,bw*.56),artH=size*201/280, visibleH=(.36+.64*lift)*artH;
    ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
@@ -3839,7 +3858,9 @@ function lightCarousel(shell,snap,motionDriven,firstPitch){
     const well=ctx.createLinearGradient(cx,cy-ry,cx,cy+ry);
     well.addColorStop(0,'#867452');well.addColorStop(.47,'#aa9370');well.addColorStop(1,'#d3bf96');
     ctx.fillStyle=well;ctx.fillRect(cx-rx,cy-ry,rx*2,ry*2);ctx.restore();
-    const rim=cy+ry*.55;
+    }
+   {
+    const rim=cy+bh*.085*smooth((p-.025)/.47);
     // Four printed pieces hinge around the hole, using the actual artwork.
     for(const face of snap.liftFaces){
      const v=1-face.v1,deckH=bh*(1-.43*deck),rowScale=1+.33*(v-.5)*deck;
@@ -3857,13 +3878,17 @@ function lightCarousel(shell,snap,motionDriven,firstPitch){
     if(cap===1&&lift>.004){
      const reveal=visibleH*lift,l=cx-size*.5,top=rim-reveal;
      const full=atlas.complete&&atlas.naturalWidth,small=carouselMini.complete&&carouselMini.naturalWidth;
-     const period=30e3, spin=reduce.matches?0:((elapsed/period)%1),frame=full?Math.floor(spin*24):Math.floor(spin*12);
-     const image=full?atlas:small?carouselMini:poster,iw=full?280:small?150:280,ih=full?201:small?108:201,cols=full?6:small?4:1;
-     const cell=image===poster?0:frame;
+     const period=14500,spin=reduce.matches?0:((elapsed/period)%1);
+     const frames=full?72:small?12:1,f=spin*frames,cell=Math.floor(f);
+     const image=full?atlas:small?carouselMini:poster,cols=full?9:small?4:1,rows=full?8:small?3:1;
+     const iw=image.width/cols,ih=image.height/rows;
      ctx.save();ctx.beginPath();ctx.rect(cx-size*.53,0,size*1.06,rim);ctx.clip();
-     let soften=(full||small)?1:.97;
-     ctx.globalAlpha=soften;
-     ctx.drawImage(image,(cell%cols)*iw,Math.floor(cell/cols)*ih,iw,ih,l,top,size,artH);
+     const paintFrame=k=>ctx.drawImage(image,(k%cols)*iw,Math.floor(k/cols)*ih,iw,ih,l,top,size,artH);
+     paintFrame(cell);
+     // A short interpolation between nearby high-resolution frames keeps
+     // the turn regular without double-image ghosting for the full interval.
+     if(frames>1&&f-cell>.68){ctx.globalAlpha=smooth((f-cell-.68)/.32);paintFrame((cell+1)%frames);ctx.globalAlpha=1;}
+     shell.dataset.fallbackSpin=String(spin*Math.PI*2);
      // The body actually turns; the flag belongs to its stationary pole.
      const flagX=cx+size*.013,flagY=top-size*.033;
      const flutter=reduce.matches?0:Math.sin(elapsed*.004)*size*.011;
@@ -3968,15 +3993,16 @@ function openCarousel(motionDriven){
   if(stage.dataset.modelRenderer!=='webgl'){instance.dispose();stage.remove();return;}
   const last=light?Number(shell.dataset.modelPose):0;
   instance.primePose?.(last);
+  instance.primeSpin?.(Number(shell.dataset.fallbackSpin)||0);
   const reflect=()=>{for(const k of ['modelPose','modelStage','modelPitch','modelRenderer','boardFits','flagName','musicRipple'])if(stage.dataset[k]!=null)shell.dataset[k]=stage.dataset[k];};
   const observer=new MutationObserver(reflect);observer.observe(stage,{attributes:true});
   mounted={dispose(){observer.disconnect();instance.dispose();}};
   if(motionDriven){deliverTilt=x=>instance.setPitch(humanPitch(x));instance.setPitch(pitch());}
   const first=light;
   if(first&&!reduce.matches){
-   first.sheet.style.zIndex='1';first.sheet.style.transition='opacity 160ms ease-out';
+   first.sheet.style.zIndex='1';first.sheet.style.transition='opacity 65ms ease-out';
    requestAnimationFrame(()=>{if(!cancelled)first.sheet.style.opacity='0';});
-   fadeTimer=setTimeout(()=>{first.dispose();if(light===first)light=null;},205);
+   fadeTimer=setTimeout(()=>{first.dispose();if(light===first)light=null;},105);
   }else {first?.dispose();light=null;}
   delete shell.dataset.modelFallback;
   stage.style.visibility='visible';reflect();showShell();instance.start();
@@ -4031,7 +4057,7 @@ new ResizeObserver(layout).observe(canvas);
   if(interactive){layer.setAttribute('aria-hidden','true');showPhase('scrub');layout();}
   else {showPhase('page');layout();go();}
  }
- return {open,hide,scrub,commit,retract};
+ return {open,hide,scrub,commit,retract,prewarm:earlyCarouselWarm};
 
 }
 

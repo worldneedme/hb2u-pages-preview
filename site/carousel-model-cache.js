@@ -20,9 +20,12 @@ function sharedBytes(speculative){
  if(speculative)entry.bytes.catch(()=>{});
  return entry;
 }
-export function prewarmCarouselModel({reduced=false}={}){
+export function prewarmCarouselModel({reduced=false,early=false}={}){
  const n=connection();
- if(modelFailure||reduced||document.hidden||!window.WebGL2RenderingContext||!n||slow()||n.effectiveType!=='4g'||!(n.downlink>=3.2)||!(n.rtt<=300))return false;
+ if(modelFailure||reduced||document.hidden||!window.WebGL2RenderingContext||n?.saveData===true)return false;
+ // Safari does not expose NetworkInformation. A trusted opening action
+ // can still start one low-priority download shared with the eventual mount.
+ if(!early&&(!n||slow()||n.effectiveType!=='4g'||!(n.downlink>=3.2)||!(n.rtt<=300)))return false;
  sharedBytes(true);return true;
 }
 export function dropCarouselWarm({onlySpeculative=false}={}){
