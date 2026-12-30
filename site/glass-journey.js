@@ -3279,11 +3279,13 @@ hint.textContent={page:view==='mobile'?upSwipeCopy.domino:'把右頁向左翻',t
  if(phase==='page'||phase==='scrub'){commit();request();return;}
  if(phase!=='ready'||pendingCascade)return;
  hbdSound.prepareEndingOutput(event?.isTrusted===true);
- const run=()=>{launch=drag*.30;drag=0;start=performance.now();impactClock.start(start);showPhase('cascade');request();
+ const run=()=>{launch=Math.max(drag*.30,.16);drag=0;start=performance.now();impactClock.start(start);showPhase('cascade');request();
   const link=navigator.connection;
   if(!link?.saveData&&!['slow-2g','2g','3g'].includes(link?.effectiveType))setTimeout(()=>{if(phase==='cascade'&&!document.hidden)loadCarouselModule().catch(()=>{});},170);
  };
  const gate=pendingCascade={};pushSurface.setAttribute('aria-busy','true');
+ // React on the next paint even if iOS is still switching back to its speaker.
+ drag=Math.max(drag,.54);pushCopy.hidden=true;request();
  const finish=()=>{
   if(pendingCascade!==gate)return;
   pendingCascade=null;pushSurface.removeAttribute('aria-busy');
@@ -3301,7 +3303,7 @@ hint.textContent={page:view==='mobile'?upSwipeCopy.domino:'把右頁向左翻',t
   try{
    // Start within the push/tap. A late promise may not resurrect a cancelled cascade.
    const playing=impactMedia.play();
-   timer=setTimeout(fallback,630);
+   timer=setTimeout(fallback,240);
    void Promise.resolve(playing).then(()=>{
     clearTimeout(timer);if(pendingCascade!==gate)return;if(impactMedia.paused){fallback();return;}
     impactMediaRunning=true;impactMediaTime=0;impactMediaStamp=performance.now();finish();
@@ -3411,7 +3413,7 @@ function draw(now){
    const elapsedMs=tf*1000;
    const shownAngle=phase==='cascade'?mosaic.leadAngle(elapsedMs,lean):lean;
    const nearQuad=mosaic.first(w,h,shownAngle,phase==='cascade'?elapsedMs:0);
-   if(phase==='ready'){positionHit();drawPushArrow(nearQuad);}
+   if(phase==='ready'&&!pendingCascade){positionHit();drawPushArrow(nearQuad);}
    if(phase==='ready'||(phase==='cascade'&&!fast&&shownAngle<.25))placeInk(nearQuad.map((_,i,a)=>a[(i+1)%4]));
    if(phase==='done'){layer.setAttribute('aria-label',greetingLabel);if(view==='desktop')positionDesktopLift();}
    if(phase==='cascade')request();
@@ -3454,7 +3456,7 @@ function draw(now){
  if(phase==='turn'||phase==='cascade'||phase==='retract')request();
 }
 function request(){if(!frame)frame=requestAnimationFrame(draw)}
-pushSurface.addEventListener('pointerdown',e=>{if(phase!=='ready'||gesture||!e.isPrimary||e.button!==0||!hit?.length)return;if(e.cancelable)e.preventDefault();gesture={id:e.pointerId,x:e.clientX,y:e.clientY};pushSurface.setPointerCapture(e.pointerId);});
+pushSurface.addEventListener('pointerdown',e=>{if(phase!=='ready'||pendingCascade||gesture||!e.isPrimary||e.button!==0||!hit?.length)return;if(e.cancelable)e.preventDefault();gesture={id:e.pointerId,x:e.clientX,y:e.clientY};pushSurface.setPointerCapture(e.pointerId);});
 function dist(e){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;return dx>Math.abs(dy)*1.16?dx:0;}
 pushSurface.addEventListener('pointermove',e=>{if(gesture?.id!==e.pointerId)return;drag=clamp(dist(e)/65);request()});
 pushSurface.addEventListener('pointerup',e=>{if(gesture?.id!==e.pointerId)return;const d=dist(e),tap=Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<12;gesture=null;if(d>=(view==='mobile'?22:28)||tap)go(e);else {drag=0;request()}});
@@ -3502,7 +3504,7 @@ bookMotionStyle.textContent+=`
 
 `;
 const finishSensor=document.createElement('button');finishSensor.type='button';finishSensor.className='end-lane';finishSensor.setAttribute('data-hbd-cue','');finishSensor.dataset.carouselSensor='';finishSensor.hidden=true;endControls.append(finishSensor);
-const laneText={off:'輕觸啟用，再微抬手機',permission:'等待授權',waiting:'微抬手機',tracking:'微抬手機',hold:'微抬手機','no-data':'輕觸或上滑繼續',denied:'輕觸或上滑繼續',unavailable:'輕觸或上滑繼續',loading:'準備中'};
+const laneText={off:'輕觸啟用，或上滑繼續',permission:'輕觸或上滑繼續',waiting:'微抬手機，或輕觸繼續',tracking:'微抬手機，或輕觸繼續',hold:'微抬手機','no-data':'輕觸或上滑繼續',denied:'輕觸或上滑繼續',unavailable:'輕觸或上滑繼續',loading:'準備中'};
 function finishLabel(value){finishSensor.setAttribute('aria-label',value);}
 function manualMobile(){
  if(!isLandedMobile()||closeCarousel)return;
@@ -3671,7 +3673,8 @@ function askFinishPermission(automatic=false){
  if(typeof D.requestPermission!=='function'){activateFinishMotion();return;}
  const ticket=++finishTicket;
  finishMode='pending';finishLabel('等待動作感應授權');finishVisual(0,'permission');
- hint.textContent='正在等待瀏覽器確認方向感應。';
+ finishLabel('輕觸或上滑繼續，不必等待方向感應');
+ hint.textContent='可輕觸或上滑繼續，不必等待方向感應。';
  permissionWait=setTimeout(()=>{if(ticket!==finishTicket||finishMode!=='pending')return;stopFinishSensor();finishLabel('感應未回覆，輕觸繼續');finishVisual(0,'no-data');},6500);
  const finish=(result,error)=>{
   if(ticket!==finishTicket||closeCarousel||!canFinishSensor())return;
@@ -3688,8 +3691,9 @@ function askFinishPermission(automatic=false){
  catch(error){finish(null,error);}
 }
 finishSensor.addEventListener('click',e=>{
- if(!e.isTrusted||!isLandedMobile()||closeCarousel||finishMode==='pending')return;
+ if(!e.isTrusted||!isLandedMobile()||closeCarousel)return;
  hbdSound.prepareEndingOutput(true);
+ if(finishMode==='pending'){manualMobile();return;}
  const now=performance.now();if(now-lastSensorTap<280)return;lastSensorTap=now;
  if(!canFinishSensor()||finishMode==='active'||['no-data','denied','unavailable'].includes(finishSensor.dataset.motionState)){manualMobile();return;}
  askFinishPermission();
