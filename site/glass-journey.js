@@ -3082,10 +3082,11 @@ return {first,draw,snapshot,bounds,end,contacts,leadAngle:(ms,a)=>chainAngle(0,m
 }
 function createDominoFinale(host,hbdSound,onExit){
  const layer=document.createElement('section');layer.className='domino-finale';layer.lang='zh-Hant';layer.hidden=true;layer.tabIndex=-1;layer.setAttribute('aria-label','生日頁 · 下一幕');
- layer.innerHTML='<canvas aria-hidden="true"></canvas><div class="domino-rest-leaf domino-ink" aria-hidden="true" hidden></div><div class="domino-ink domino-first-leaf" aria-hidden="true"></div><button class="domino-push" type="button" aria-label="向右推第一塊骨牌，也可以輕點" hidden></button><footer><p class="hint" aria-live="polite"></p><div><button id="action" type="button">推第一塊</button><button id="reset" type="button">回到年歲</button></div></footer>';
+ layer.innerHTML='<canvas aria-hidden="true"></canvas><div class="domino-rest-leaf domino-ink" aria-hidden="true" hidden></div><div class="domino-ink domino-first-leaf" aria-hidden="true"></div><button class="domino-push" type="button" aria-label="向右推第一塊骨牌，也可以輕點" hidden></button><span class="domino-push-copy" aria-hidden="true" hidden>向右推第一塊</span><footer><p class="hint" aria-live="polite"></p><div class="domino-end-controls"></div></footer>';
  host.append(layer);
- const byId=id=>layer.querySelector('#'+id), ink=layer.querySelector('.domino-first-leaf'),rest=layer.querySelector('.domino-rest-leaf'),pushSurface=layer.querySelector('.domino-push');
- byId('action').setAttribute('data-hbd-cue','');byId('action').setAttribute('aria-label','向右推第一塊骨牌，也可輕點');
+ const ink=layer.querySelector('.domino-first-leaf'),rest=layer.querySelector('.domino-rest-leaf'),pushSurface=layer.querySelector('.domino-push');
+ const pushCopy=layer.querySelector('.domino-push-copy');
+ const endControls=layer.querySelector('.domino-end-controls');
  let pageFrom=null,leftPage=null,held=0,painted=0,tweenStart=null,retractDone=null,calendarSource=null,calendarSourceOpacity='';
  const bridgeBinding=document.createElement('div');bridgeBinding.className='cal-binding domino-binding-bridge';bridgeBinding.hidden=true;
  bridgeBinding.setAttribute('aria-hidden','true');ink.after(bridgeBinding);
@@ -3114,7 +3115,7 @@ function createDominoFinale(host,hbdSound,onExit){
   ink.style.visibility='visible';
  }
 
-const canvas=layer.querySelector('canvas'), g=canvas.getContext('2d'), hint=layer.querySelector('.hint'), action=byId('action'), reset=byId('reset'), reduce=matchMedia('(prefers-reduced-motion: reduce)');let w,h,dpr,view='mobile',phase='page',start=0,drag=0,gesture=null,hit=null,frame=0,launch=0;
+const canvas=layer.querySelector('canvas'), g=canvas.getContext('2d'), hint=layer.querySelector('.hint'), reduce=matchMedia('(prefers-reduced-motion: reduce)');let w,h,dpr,view='mobile',phase='page',start=0,drag=0,gesture=null,hit=null,frame=0,launch=0;
  const greetingName=birthdayEnglishName;
  const greetingLabel=greetingName?'Happy Birthday · '+greetingName:'Happy Birthday';
  const mosaicFontCSS=document.createElement('style');
@@ -3143,8 +3144,9 @@ function drawPushArrow(quad){
  g.save();g.translate(cx,cy);g.strokeStyle='#456352';g.lineWidth=1.45;g.lineCap='round';g.lineJoin='round';
  g.shadowColor='#fdf6e7';g.shadowBlur=2;
  g.stroke(sharedGestureArrow);g.restore();
+ pushCopy.style.left=(cx+18)+'px';pushCopy.style.top=(cy-1)+'px';
 }
-function showPhase(p){phase=p;pushSurface.hidden=p!=='ready';layer.dataset.phase=p;layer.dataset.view=view;reset.hidden=p!=='ready'&&(p!=='done'||view==='mobile');action.hidden=p!=='ready';action.disabled=p!=='ready';setCueContent(action,'向右推第一塊','push');hint.hidden=p==='cascade'||p==='done';hint.classList.toggle('sr-only',p==='ready');
+function showPhase(p){phase=p;pushSurface.hidden=p!=='ready';layer.dataset.phase=p;layer.dataset.view=view;pushCopy.hidden=p!=='ready';hint.hidden=p==='cascade'||p==='done';hint.classList.toggle('sr-only',p==='ready');
 hint.textContent={page:view==='mobile'?upSwipeCopy.domino:'把右頁向左翻',turn:'保留原來的紙邊',ready:'沿箭頭向右推，也可輕點第一塊',cascade:'',done:''}[p]}
 // On iOS use the native media speaker route for impact sounds after mic capture.
  // The timeline starts from the same gesture and reads the media clock.
@@ -3176,10 +3178,10 @@ hint.textContent={page:view==='mobile'?upSwipeCopy.domino:'把右頁向左翻',t
  if(phase!=='ready'||pendingCascade)return;
  hbdSound.prepareEndingOutput(event?.isTrusted===true);
  const run=()=>{launch=drag*.30;drag=0;start=performance.now();impactClock.start(start);showPhase('cascade');request();};
- const gate=pendingCascade={};action.setAttribute('aria-busy','true');
+ const gate=pendingCascade={};pushSurface.setAttribute('aria-busy','true');
  const finish=()=>{
   if(pendingCascade!==gate)return;
-  pendingCascade=null;action.removeAttribute('aria-busy');
+  pendingCascade=null;pushSurface.removeAttribute('aria-busy');
   if(phase==='ready'&&!layer.hidden&&!document.hidden)run();else stopImpactMedia();
  };
  const fallback=()=>{
@@ -3358,7 +3360,6 @@ pushSurface.addEventListener('click',e=>{if(e.detail===0&&phase==='ready')go(e);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopImpactMedia();impactClock.suspend();});
 // Small visual controls; the status paragraph remains for assistive technology.
 const endSvg=body=>'<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">'+body+'</svg>';
-const returnIcon=endSvg('<path d="M10 6 4.5 11.5 10 17M5 11.5h11a3.5 3.5 0 1 1 0 7" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>');
 bookMotionStyle.textContent+=`
 .domino-finale[data-phase=done] .hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0;padding:0}
 .domino-finale[data-phase=done] footer>div{display:flex;align-items:center;justify-content:center;gap:9px;margin:0}
@@ -3371,6 +3372,10 @@ bookMotionStyle.textContent+=`
 .domino-finale footer .end-lane:focus-visible{outline:2px solid #526254;outline-offset:2px}
 .domino-finale footer .end-lane:is([data-motion-state=hold],:active)::before{background:#e6ebdba8;border-color:#657967}
 .domino-finale footer .end-lane[aria-busy=true]{cursor:progress}
+.domino-finale .domino-push-copy{position:absolute;z-index:2;transform:translateY(-50%);pointer-events:none;
+ font:500 12px/1.2 'HB2U Traditional Kai Supplement','Songti TC',serif;letter-spacing:.06em;
+ color:#345245;white-space:nowrap;text-shadow:0 1px 2px #fff5db;user-select:none}
+.domino-finale .domino-push[aria-busy=true]{cursor:progress}
 .domino-finale .end-drag{position:absolute;z-index:1;margin:0;padding:0;border:0;border-radius:0;background:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:#526956}
 .domino-finale .end-drag:active{cursor:grabbing}
 .domino-finale .end-drag:focus-visible{outline:1px solid #476654;outline-offset:3px}
@@ -3387,7 +3392,7 @@ bookMotionStyle.textContent+=`
 .domino-finale[data-phase=done][data-view=desktop][data-desktop-back-side] footer{left:auto;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom))}
 
 `;
-const finishSensor=document.createElement('button');finishSensor.type='button';finishSensor.className='end-lane';finishSensor.setAttribute('data-hbd-cue','');finishSensor.dataset.carouselSensor='';finishSensor.hidden=true;reset.before(finishSensor);
+const finishSensor=document.createElement('button');finishSensor.type='button';finishSensor.className='end-lane';finishSensor.setAttribute('data-hbd-cue','');finishSensor.dataset.carouselSensor='';finishSensor.hidden=true;endControls.append(finishSensor);
 const laneText={off:'開啟動作感應',permission:'等待授權',waiting:'微抬手機',tracking:'微抬手機',hold:'微抬手機','no-data':'輕觸繼續',denied:'輕觸繼續',unavailable:'輕觸繼續',loading:'準備中',retry:'再試一次'};
 function finishLabel(value){finishSensor.setAttribute('aria-label',value);}
 function manualMobile(){
@@ -3446,12 +3451,6 @@ for(const ev of ['pointercancel','lostpointercapture'])desktopLift.addEventListe
 for(const ev of ['selectstart','dragstart'])desktopLift.addEventListener(ev,e=>e.preventDefault());
 desktopLift.addEventListener('keydown',e=>{if(e.key==='ArrowUp'&&!e.repeat){e.preventDefault();desktopReveal();}});
 desktopLift.addEventListener('click',e=>{if(e.detail===0)desktopReveal();});
-function syncEndBack(){
- const end=phase==='done';reset.classList.toggle('end-control',end);reset.classList.toggle('end-back',end);
- if(end){reset.innerHTML=returnIcon;reset.setAttribute('aria-label','回到年歲');reset.title='回到年歲';}
- else{reset.textContent='回到年歲';reset.removeAttribute('aria-label');reset.removeAttribute('title');}
-}
-
 let closeCarousel=null,deliverTilt=null,finishTicket=0,finishMode='',motionWait=0,permissionWait=0,lastSensorTap=-Infinity,finishHold=0,finishHoldDir=0,finishAngle=null,finishReference=null,finishCarry=0,finishTilt=0,finishRaw=0,finishPolarity=0,finishLast=null,finishLimit=9,finishNear=false,finishSeen=false;
 const isLandedMobile=()=>phase==='done'&&view==='mobile'&&!layer.hidden;
 const canFinishSensor=()=>isLandedMobile()&&window.isSecureContext&&Boolean(window.DeviceOrientationEvent);
@@ -3470,7 +3469,7 @@ function stopFinishSensor(){
  finishSensor.disabled=false;finishLabel('開啟動作感應');finishVisual();
 }
 function syncFinishSensor(){
- syncEndBack();syncDesktopLift();const show=isLandedMobile();finishSensor.hidden=!show;
+ syncDesktopLift();const show=isLandedMobile();finishSensor.hidden=!show;
  if(!show){if(finishMode)stopFinishSensor();return;}
  if(!closeCarousel&&!canFinishSensor()){finishSensor.disabled=false;finishLabel('輕觸繼續');finishVisual(0,'unavailable');}
 }
@@ -3641,9 +3640,9 @@ function openCarousel(motionDriven){
   mounted.start();hbdSound.startMusicBox();
  }).catch(()=>{if(!cancelled)cleanup(true);});
 }
-action.addEventListener('click',go);reset.addEventListener('click',()=>{hide();onExit();});new ResizeObserver(layout).observe(canvas);
+new ResizeObserver(layout).observe(canvas);
  function hide(){
-  pendingCascade=null;action.removeAttribute('aria-busy');stopImpactMedia();
+  pendingCascade=null;pushSurface.removeAttribute('aria-busy');stopImpactMedia();
   closeCarousel?.();stopFinishSensor();clearCarouselWarm();
   impactClock.suspend();if(frame)cancelAnimationFrame(frame);frame=0;
   layer.hidden=true;layer.setAttribute('aria-hidden','true');layer.removeAttribute('data-mobile-leaf');
