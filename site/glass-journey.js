@@ -3602,7 +3602,7 @@ desktopLift.addEventListener('wheel',e=>{
 let closeCarousel=null,deliverTilt=null,finishTicket=0,finishMode='',motionWait=0,permissionWait=0,lastSensorTap=-Infinity,finishHold=0,finishHoldDir=0,finishAngle=null,finishReference=null,finishCarry=0,finishTilt=0,finishRaw=0,finishPolarity=0,finishLast=null,finishLimit=9,finishNear=false,finishSeen=false;
 const isLandedMobile=()=>phase==='done'&&view==='mobile'&&!layer.hidden;
 const canFinishSensor=()=>isLandedMobile()&&window.isSecureContext&&Boolean(window.DeviceOrientationEvent);
-const pitchFromTilt=()=>Math.max(0,Math.min(1,(finishPolarity*finishTilt-1.7)/(finishNear?10.4:17.4)));
+const trackedLiftDegrees=()=>finishPolarity*finishRaw;
 function clearFinishTimers(){clearTimeout(motionWait);clearTimeout(permissionWait);clearTimeout(finishHold);motionWait=permissionWait=finishHold=0;}
 function finishVisual(q=0,state='off'){
  finishSensor.dataset.motionState=state;
@@ -3659,19 +3659,19 @@ function senseFinish(e){
  if(finishAngle!==a||finishReference===null){
   if(finishHold){clearTimeout(finishHold);finishHold=0;}
   finishAngle=a;finishReference=deg;finishLast=now;
-  finishCarry=closeCarousel?finishTilt:0;finishRaw=finishTilt=finishCarry;
+  finishCarry=closeCarousel?finishRaw:0;finishRaw=finishTilt=finishCarry;
   if(!closeCarousel){
    finishNear=Math.abs(deg)>60&&Math.abs(deg)<115;finishLimit=finishNear?6:9;
    hint.textContent='已感應。讓手機上緣稍微仰起，不用整台往上移。';
    finishLabel('微抬手機，也可輕觸繼續');finishVisual(0,'tracking');
-  }else deliverTilt?.(pitchFromTilt());
+  }else deliverTilt?.(trackedLiftDegrees());
   return;
  }
  const offset=((deg-finishReference+540)%360)-180;
  const raw=finishCarry+offset;
  const dt=Math.max(8,Math.min(170,now-finishLast));finishLast=now;
  finishRaw=raw;finishTilt+=(finishRaw-finishTilt)*(1-Math.exp(-dt/82));
- if(closeCarousel){deliverTilt?.(pitchFromTilt());return;}
+ if(closeCarousel){deliverTilt?.(trackedLiftDegrees());return;}
  const moved=Math.abs(finishRaw);
  if(finishHold&&Math.sign(finishRaw)!==finishHoldDir){clearTimeout(finishHold);finishHold=0;}
  finishVisual(Math.min(1,moved/finishLimit),moved>=finishLimit?'hold':'tracking');
@@ -3915,12 +3915,29 @@ function openCarousel(motionDriven){
   finishSensor.removeAttribute('aria-busy');desktopLift.removeAttribute('aria-busy');
  };
  closeCarousel=cleanup;host.append(shell);
- close.addEventListener('click',()=>{cleanup();if(giftProfile)window.location.reload();else window.location.assign('./full.html');});
+ close.addEventListener('click',()=>{cleanup();if(giftProfile||/^\/(?!full\.html$)[^/]+\/?$/i.test(location.pathname))window.location.reload();else window.location.assign('./full.html');});
  const snap=mosaic.snapshot(w,h,dpr);
- const liftAnchor=motionDriven?Math.max(.28,pitchFromTilt()):1;
- let lastTarget=1;
+ // Follow the actual lowering angle. One final orientation event is enough;
+ // the visual renderer already damps the motion. Do not smooth the sensor
+ // value twice or require more events after the phone has stopped moving.
+ let highAngle=motionDriven?Math.max(0,trackedLiftDegrees()):0,lowAngle=null,lastTarget=1;
  const pitch=()=>motionDriven?lastTarget:1;
- const humanPitch=q=>{lastTarget=Math.max(0,Math.min(1,q/liftAnchor));return lastTarget;};
+ const humanPitch=degrees=>{
+  if(!Number.isFinite(degrees))return lastTarget;
+  const limit=finishNear?7.5:9;
+  if(lowAngle!==null){
+   lowAngle=Math.min(lowAngle,degrees);
+   const lift=degrees-lowAngle;
+   lastTarget=Math.max(0,Math.min(1,(lift-1.25)/(limit-1.25)));
+   if(lastTarget>=.96){highAngle=degrees;lowAngle=null;lastTarget=1;}
+  }else{
+   highAngle=Math.max(highAngle,degrees);
+   const drop=highAngle-degrees;
+   lastTarget=degrees<2.1?0:1-Math.max(0,Math.min(1,(drop-1.75)/(limit-1.75)));
+   if(lastTarget<=.02){lowAngle=degrees;lastTarget=0;}
+  }
+  return lastTarget;
+ };
  // The full renderer is built off the visible tree; a timed fallback cannot
  // collide with a slow model or a late promise from the first renderer.
  const stage=document.createElement('div');stage.style.cssText='position:absolute;inset:0;visibility:hidden';shell.prepend(stage);
