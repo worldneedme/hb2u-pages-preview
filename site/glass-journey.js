@@ -639,6 +639,23 @@ bookMotionStyle.textContent+=`
  padding:3px 8px 3px 5px;border-radius:999px;box-shadow:0 1px 3px #49371c26
 }
 .room .calendar-guide svg{width:17px;height:17px;flex:none;}
+/* A fixed round opening, independent of WebKit's native button geometry. */
+.room[data-calendar] .letter-finale .date-seal{
+ appearance:none;-webkit-appearance:none;display:block;padding:0;
+ left:calc(50% - var(--seal-size)/2);top:calc(var(--seal-y) - var(--seal-size)/2);
+ width:var(--seal-size);height:var(--seal-size);border-radius:50%;translate:none;
+}
+.room[data-calendar] .letter-finale .date-seal .coin-age{
+ position:absolute;top:50%;left:50%;translate:none;transform:translate(-50%,-46%);
+}
+.room[data-calendar] .letter-finale[data-open=true] .date-seal{
+ transform-origin:center;
+ transform:translate(var(--seal-shift,0px),var(--seal-lift,0px)) rotate(var(--seal-roll,0deg));
+ overflow:visible;scale:1;
+}
+.room[data-calendar][data-book=true] .year-nav .year-next[data-vertical-turn]:not([disabled]){
+ color:#423c32;background:#f7ecd4;border-radius:50%;border:1px solid #897357;
+}
 @media(prefers-reduced-motion:no-preference){
  .room .calendar-guide:not([hidden]) svg{animation:calendar-arrow-once .78s .25s ease-in-out 2}
 }
@@ -667,9 +684,16 @@ narrowQuery.addEventListener('change',renderLayout);
 const turnNav=document.createElement('nav');turnNav.className='year-nav';turnNav.lang='zh-Hant';turnNav.setAttribute('aria-label','年份翻頁');turnNav.hidden=true;
 turnNav.innerHTML='<button type="button" class="year-prev">上一年</button><button type="button" class="year-open">翻開年歲</button><button type="button" class="year-next">下一年</button>';room.append(turnNav);
 const yrPrev=turnNav.querySelector('.year-prev'),yrNext=turnNav.querySelector('.year-next'),yrOpen=turnNav.querySelector('.year-open');
-const leafArrow=dir=>'<svg class="year-turn-arrow" viewBox="-12 -11 24 24" aria-hidden="true" focusable="false"><g'+(dir<0?' transform="scale(-1 1)"':'')+'><path d="M-11 5C-9-6-2-8 10-2M4-7 10-2 3 1" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
-yrPrev.innerHTML=leafArrow(-1);yrPrev.setAttribute('aria-label','上一年');
-yrNext.innerHTML=leafArrow(1);yrNext.setAttribute('aria-label','下一頁');
+const sidewaysLeafArrow=dir=>'<svg class="year-turn-arrow" viewBox="-12 -11 24 24" aria-hidden="true" focusable="false"><g'+(dir<0?' transform="scale(-1 1)"':'')+'><path d="M-11 5C-9-6-2-8 10-2M4-7 10-2 3 1" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
+const verticalLeafArrow=dir=>'<svg class="year-turn-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5m-5 5 5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"'+(dir<0?' transform="rotate(180 12 12)"':'')+'/></svg>';
+let navIsVertical=null;
+function syncCalendarArrows(){
+ const isVertical=isCalendar();if(navIsVertical===isVertical)return;navIsVertical=isVertical;
+ const icons=isVertical?verticalLeafArrow:sidewaysLeafArrow;
+ yrPrev.innerHTML=icons(-1);yrNext.innerHTML=icons(1);
+ yrNext.toggleAttribute('data-vertical-turn',isVertical);
+}
+yrPrev.setAttribute('aria-label','上一年');yrNext.setAttribute('aria-label','下一頁');syncCalendarArrows();
 const mouseEdges=matchMedia('(pointer:fine)'),pageDwell=380,pageSettleGap=110;
 let pageHold=null,blockControlClick=null;
 function canPressPage(){
@@ -986,7 +1010,7 @@ function syncYearControlBoundaries(){
  }
 }
 function updateBook(){
- flushPhoneLayout();
+ flushPhoneLayout();syncCalendarArrows();
  const available=Number.isInteger(birthYear)&&birthYear>=1901&&birthYear<=2026;
  turnNav.hidden=!cardReady||postcard.dataset.view!=='landscape'||!available;
  if(pageHold&&(!canPressPage()||pageHold.from!==nowYear&&!withinPageRange(pageHold)))endPageHold();
@@ -1497,7 +1521,7 @@ const runPaper=(node,frames,duration,easing)=>reduced||!node.animate?null:node.a
 const restingPaper='translate(-50%,-50%)';
 const shutBook='rotateY(177deg)',flatBook='rotateY(0deg)';
 const driftCurve='cubic-bezier(.52,.06,.43,1)', hingeCurve='cubic-bezier(.42,.06,.19,1)';
-const letterLabel=()=>isCalendar()?'向上翻開年歲 ↑':'翻開年歲';
+const letterLabel=()=>isCalendar()?'↑ 向上滑開年歲':'翻開年歲';
 const liftedPaper='translate(-50%,calc(-50% - 25px))';
 let portraitInk=null,creaseRun=null,autoOpening=null;
 const fitPaper=(ink,w,h)=>Math.min(w/ink.width,h/ink.height);
@@ -1774,7 +1798,7 @@ function drawEnvelopeOpening(t){
  writeOpenPose(finale,'--seal-shift',(sealR*.11*peel+(cornerX-sealR*.11)*clear)+'px');
  writeOpenPose(finale,'--seal-tilt',(-9*peel-7*clear)+'deg');
  writeOpenPose(finale,'--seal-roll',(-3*peel+10*clear)+'deg');
- writeOpenPose(finale,'--seal-embers',String(1-smooth((at-.94)/.34)));
+ writeOpenPose(finale,'--seal-embers',String(1-smooth((at-(isCalendar()?1.40:.94))/(isCalendar()?.29:.34))));
  writeOpenPose(finale,'--seam-beam',String(crack*(1-smooth((at-.78)/.63))));
  writeOpenPose(finale,'--lining-glow',String(smooth((at-.53)/1.05)));
  writeOpenPose(finale,'--opening-aperture',(smooth((at-.48)/1.02)*100)+'%');

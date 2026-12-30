@@ -580,4 +580,4 @@ hold.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;if(
 for(const type of ['pointerup','pointercancel','lostpointercapture','blur'])hold.addEventListener(type,stop);
 for(const type of ['contextmenu','selectstart','dragstart'])hold.addEventListener(type,e=>e.preventDefault());hold.addEventListener('keydown',e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();begin();}});hold.addEventListener('keyup',e=>{if([' ','Enter'].includes(e.key))stop();});
 document.querySelector('.replay').addEventListener('click',()=>{room.dataset.state='whole';status.textContent='長按開啟';stop();});
-</script><script type="module" src="./glass-journey.js"></script></body></html>
+</script><script type="module" src="./glass-journey.js?v=87abfe39"></script></body></html>
